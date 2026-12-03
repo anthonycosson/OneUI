@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.12.0 — 2026-12-03
+
 ### Added
 - Tools: **Notes**, your own notes in frames on screen, shared by all your
   characters. Headings, bullet and numbered lists, checkboxes that turn the line
