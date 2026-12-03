@@ -342,6 +342,10 @@ OUI:RegisterLocale("enUS", {
     ["Hide waystone discoveries tip"] =
         "Silences the banner announcing the waystone after each dungeon boss. "
         .. "The stone itself still appears and works.",
+    ["Hide death effect"]              = "Hide the death effect",
+    ["Hide death effect tip"] =
+        "Removes the grey, blurred screen while you are dead. The game setting comes back "
+        .. "as it was when you uncheck the box.",
 
 
     -- Module Character
@@ -1293,6 +1297,60 @@ OUI:RegisterLocale("enUS", {
     ["Salt shaker cooldown"]           = "Salt Shaker",
 
     -- =====================================================================
+    --  Outils — Notes
+    -- =====================================================================
+    ["Notes"]                          = "Notes",
+    ["Notes description"] =
+        "Your own notes, each in its own frame on screen. Write them in the notes window, also "
+        .. "opened with /oui notes. They are shared by all your characters.",
+    ["Open notes"]                     = "Notes window",
+    ["Open"]                           = "Open",
+    ["Open notes tip"]                 = "Opens the window where you write and arrange your notes.",
+    ["Empty note"]                     = "Empty note",
+    ["Note number"]                    = "Note %d",
+    ["New note"]                       = "New note",
+    ["Delete note confirm"]            = "Delete the note \"%s\"? This cannot be undone.",
+    ["No note yet"]                    = "No note yet. Click \"New note\" to write one.",
+    ["Note title"]                     = "Title",
+    ["Heading 1"]                      = "Heading 1",
+    ["Heading 2"]                      = "Heading 2",
+    ["Heading 3"]                      = "Heading 3",
+    ["Bold"]                           = "Bold",
+    ["Bold short"]                     = "B",
+    ["Italic"]                         = "Italic",
+    ["Italic short"]                   = "I",
+    ["Strikethrough"]                  = "Strikethrough",
+    ["Strike short"]                   = "S",
+    ["Bullet list"]                    = "Bullet list",
+    ["Numbered list"]                  = "Numbered list",
+    ["Checklist"]                      = "Checklist",
+    ["Weekly checklist"]               = "Weekly checkbox",
+    ["Weekly checkbox tip"]            = "Weekly checkbox: it unchecks itself at the weekly reset, on Wednesday.",
+    ["Separator"]                      = "Separator",
+    ["Text color"]                     = "Text color",
+    ["Note syntax"]                    = "Writes: %s",
+    ["Note syntax help"] =
+        "# Heading   ## Subheading   - bullet   1. numbered   [ ] task   **bold**   *italic*   "
+        .. "~~strike~~   {red}color{/}   @[ ] weekly   ---",
+    ["Show on screen"]                 = "Show on screen",
+    ["Show on screen tip"]             = "Shows this note in its own frame. Drag the frame to move it.",
+    ["Lock note"]                      = "Lock position",
+    ["Lock note tip"] =
+        "Freezes the frame where it is and lets clicks go through it. Checkboxes stay clickable.",
+    ["Show on hover"]                  = "Show only on mouseover",
+    ["Show on hover tip"] =
+        "The note stays invisible until the cursor passes over it. Edit mode always shows it.",
+    ["Save"]                           = "Save",
+    ["Discard"]                        = "Don't save",
+    ["Note unsaved confirm"]           = "Save the changes to \"%s\"?",
+    ["Black background"]               = "Background and border",
+    ["Black background tip"]           = "Puts the note on a dark background with a border, like the other frames.",
+    ["Background opacity"]             = "Background opacity",
+    ["Background opacity tip"]         = "From 0 (transparent) to 1 (solid black).",
+    ["Note width"]                     = "Width",
+    ["Note width tip"]                 = "Width of the frame, in pixels. Long lines wrap.",
+
+    -- =====================================================================
     --  Inutile mais indispensable — Emotes
     -- =====================================================================
     ["Useless but essential"]          = "Useless but essential",
@@ -1366,21 +1424,31 @@ OUI:RegisterLocale("enUS", {
     ["Buff tracker categories"]        = "Categories to track",
     ["Buff tracker show"]              = "Warn when a personal buff is missing",
     ["Buff tracker show tip"] =
-        "What you can put on yourself: one icon per class buff you can cast, and one per "
-        .. "tracked category with no active buff. Nothing once all is covered. Tick the "
-        .. "categories to track below.",
-    ["Buff tracker group"]             = "Group / raid buffs",
-    ["Buff tracker group show"]        = "Warn when a group buff is missing",
-    ["Buff tracker group show tip"] =
-        "A second frame, in a group or raid only: one icon per buff a class in your group "
-        .. "can give you and you lack. You need as many different blessings and auras as "
-        .. "there are Paladins.",
-    ["Buff tracker group preview tip"] = "Shows every group buff, to place the frame.",
-    ["Buff tracker group tip"]         = "A player in your group can give it to you.",
-    ["Buff tracker group count tip"] =
-        "A Paladin in your group can give it to you. The number says how many are missing.",
-    ["Buff tracker blessings"]         = "Paladin blessings",
-    ["Buff tracker auras"]             = "Paladin auras",
+        "What you can put on yourself: one icon for your class buffs, showing the next one "
+        .. "missing, and one per tracked category with no active buff. Nothing once all is "
+        .. "covered. Tick the categories to track below.",
+    ["Buff tracker next tip"]          = "Missing: %s. Click to cast it; the next one follows.",
+    ["Buff tracker weapon tip"]        = "Missing: %s, on the %s. Click to apply it.",
+    ["Main hand"]                      = "main hand",
+    ["Off hand"]                       = "off hand",
+    ["Buff tracker weapon choice"]     = "Weapon buff to expect",
+    ["Weapon main spec main hand"]     = "Primary spec, main hand",
+    ["Weapon main spec off hand"]      = "Primary spec, off hand",
+    ["Weapon second spec main hand"]   = "Secondary spec, main hand",
+    ["Weapon second spec off hand"]    = "Secondary spec, off hand",
+    ["Weapon choice tip"] =
+        "The enchant or poison the icon asks for on this hand while this spec is active. "
+        .. "\"Any\" is happy with any of your class's.",
+    ["Weapon any"]                     = "Any",
+    ["Weapon rockbiter"]               = "Rockbiter Weapon",
+    ["Weapon flametongue"]             = "Flametongue Weapon",
+    ["Weapon frostbrand"]              = "Frostbrand Weapon",
+    ["Weapon windfury"]                = "Windfury Weapon",
+    ["Poison instant"]                 = "Instant Poison",
+    ["Poison deadly"]                  = "Deadly Poison",
+    ["Poison crippling"]               = "Crippling Poison",
+    ["Poison mind"]                    = "Mind-numbing Poison",
+    ["Poison wound"]                   = "Wound Poison",
     ["Buff tracker blessing"]          = "Blessing",
     ["Buff tracker aura"]              = "Aura",
     ["Buff tracker aspect"]            = "Aspect",
@@ -1423,7 +1491,6 @@ OUI:RegisterLocale("enUS", {
     ["Buff tracker weapon"]            = "Weapon enchant (enchanter oil, blacksmith stone)",
     ["Buff tracker food"]              = "Food",
     ["Buff tracker flask"]             = "Flasks",
-    ["Buff tracker elixir"]            = "Elixirs",
 
     -- Module Sparkles (Forever)
     ["Sparkles"]                       = "Sparkles",

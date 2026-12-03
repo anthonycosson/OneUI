@@ -68,3 +68,10 @@ All rights reserved, see [license.txt](license.txt).
 
 OneUI is an unofficial add-on. It is not created by, affiliated with, or
 endorsed by Blizzard Entertainment, Inc.
+
+### Third-party assets
+
+The notes use the [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic)
+font (regular, bold, italic, bold italic), © The Noto Project Authors, under the
+SIL Open Font License 1.1. The licence ships with the font in
+[media/fonts/OFL.txt](media/fonts/OFL.txt).

@@ -218,6 +218,8 @@ OUI.MESSAGES = {
     PROFILE_CHANGED = "OUI_PROFILE_CHANGED",
     SETTING_CHANGED = "OUI_SETTING_CHANGED",
     MODULE_STATE    = "OUI_MODULE_STATE",
+    -- Le mode édition change d'état (`OUI:SetEditMode`).
+    EDIT_MODE       = "OUI_EDIT_MODE",
 }
 
 ---@param message string

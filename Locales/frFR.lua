@@ -344,6 +344,10 @@ OUI:RegisterLocale("frFR", {
     ["Hide waystone discoveries tip"] =
         "Fait taire la bannière qui annonce la pierre d'accès après chaque boss de donjon. "
         .. "La pierre elle-même apparaît et fonctionne toujours.",
+    ["Hide death effect"]              = "Masquer l'effet de mort",
+    ["Hide death effect tip"] =
+        "Retire l'écran gris et flou quand vous êtes mort. Le réglage du jeu revient tel "
+        .. "qu'il était quand vous décochez la case.",
 
 
     -- Module Character
@@ -1323,6 +1327,61 @@ OUI:RegisterLocale("frFR", {
     ["Salt shaker cooldown"]           = "Salière",
 
     -- =====================================================================
+    --  Outils — Notes
+    -- =====================================================================
+    ["Notes"]                          = "Notes",
+    ["Notes description"] =
+        "Vos propres notes, chacune dans son cadre à l'écran. Elles s'écrivent dans la fenêtre "
+        .. "des notes, qu'ouvre aussi /oui notes, et sont partagées par tous vos personnages.",
+    ["Open notes"]                     = "Fenêtre des notes",
+    ["Open"]                           = "Ouvrir",
+    ["Open notes tip"]                 = "Ouvre la fenêtre où l'on écrit et règle ses notes.",
+    ["Empty note"]                     = "Note vide",
+    ["Note number"]                    = "Note %d",
+    ["New note"]                       = "Nouvelle note",
+    ["Delete note confirm"]            = "Supprimer la note « %s » ? C'est définitif.",
+    ["No note yet"]                    = "Aucune note pour l'instant. Cliquez sur « Nouvelle note ».",
+    ["Note title"]                     = "Titre",
+    ["Heading 1"]                      = "Titre 1",
+    ["Heading 2"]                      = "Titre 2",
+    ["Heading 3"]                      = "Titre 3",
+    ["Bold"]                           = "Gras",
+    ["Bold short"]                     = "G",
+    ["Italic"]                         = "Italique",
+    ["Italic short"]                   = "I",
+    ["Strikethrough"]                  = "Barré",
+    ["Strike short"]                   = "B",
+    ["Bullet list"]                    = "Liste à puces",
+    ["Numbered list"]                  = "Liste numérotée",
+    ["Checklist"]                      = "Case à cocher",
+    ["Weekly checklist"]               = "Case hebdomadaire",
+    ["Weekly checkbox tip"] =
+        "Case hebdomadaire : elle se décoche seule à la remise à zéro du mercredi.",
+    ["Separator"]                      = "Séparateur",
+    ["Text color"]                     = "Couleur du texte",
+    ["Note syntax"]                    = "Écrit : %s",
+    ["Note syntax help"] =
+        "# Titre   ## Sous-titre   - puce   1. numérotée   [ ] tâche   **gras**   *italique*   "
+        .. "~~barré~~   {rouge}couleur{/}   @[ ] hebdo   ---",
+    ["Show on screen"]                 = "Afficher à l'écran",
+    ["Show on screen tip"]             = "Montre cette note dans son propre cadre. Glissez le cadre pour le déplacer.",
+    ["Lock note"]                      = "Verrouiller la position",
+    ["Lock note tip"] =
+        "Fige le cadre où il est et laisse passer les clics. Les cases à cocher restent cliquables.",
+    ["Show on hover"]                  = "Afficher seulement au survol",
+    ["Show on hover tip"] =
+        "La note reste invisible tant que le curseur ne passe pas dessus. Le mode édition la montre toujours.",
+    ["Save"]                           = "Enregistrer",
+    ["Discard"]                        = "Ne pas enregistrer",
+    ["Note unsaved confirm"]           = "Enregistrer les modifications de « %s » ?",
+    ["Black background"]               = "Fond et bordure",
+    ["Black background tip"]           = "Pose la note sur un fond sombre avec une bordure, comme les autres cadres.",
+    ["Background opacity"]             = "Opacité du fond",
+    ["Background opacity tip"]         = "De 0 (transparent) à 1 (noir plein).",
+    ["Note width"]                     = "Largeur",
+    ["Note width tip"]                 = "Largeur du cadre, en pixels. Les lignes trop longues passent à la ligne.",
+
+    -- =====================================================================
     --  Inutile mais indispensable — Emotes
     -- =====================================================================
     ["Useless but essential"]          = "Inutile mais indispensable",
@@ -1394,21 +1453,31 @@ OUI:RegisterLocale("frFR", {
     ["Buff tracker categories"]        = "Catégories à suivre",
     ["Buff tracker show"]              = "Prévenir quand un buff perso manque",
     ["Buff tracker show tip"] =
-        "Ce que vous pouvez vous mettre seul : une icône par buff de classe que vous savez "
-        .. "lancer, et une par catégorie suivie sans buff actif. Plus rien quand tout est "
-        .. "couvert. Cochez plus bas les catégories à suivre.",
-    ["Buff tracker group"]             = "Buffs de groupe / raid",
-    ["Buff tracker group show"]        = "Prévenir quand un buff de groupe manque",
-    ["Buff tracker group show tip"] =
-        "Un second cadre, en groupe et en raid seulement : une icône par buff qu'une classe "
-        .. "du groupe peut vous donner et que vous n'avez pas. Il faut autant de bénédictions "
-        .. "et d'auras différentes que de paladins.",
-    ["Buff tracker group preview tip"] = "Montre tous les buffs de groupe, pour placer le cadre.",
-    ["Buff tracker group tip"]         = "Un joueur du groupe peut vous le donner.",
-    ["Buff tracker group count tip"] =
-        "Un paladin du groupe peut vous la donner. Le chiffre dit combien il en manque.",
-    ["Buff tracker blessings"]         = "Bénédictions de paladin",
-    ["Buff tracker auras"]             = "Auras de paladin",
+        "Ce que vous pouvez vous mettre seul : une icône pour vos buffs de classe, qui montre "
+        .. "le prochain qui manque, et une par catégorie suivie sans buff actif. Plus rien "
+        .. "quand tout est couvert. Cochez plus bas les catégories à suivre.",
+    ["Buff tracker next tip"]          = "Manque : %s. Cliquez pour le lancer ; le suivant vient après.",
+    ["Buff tracker weapon tip"]        = "Manque : %s, sur la %s. Cliquez pour l'appliquer.",
+    ["Main hand"]                      = "main droite",
+    ["Off hand"]                       = "main gauche",
+    ["Buff tracker weapon choice"]     = "Buff d'arme attendu",
+    ["Weapon main spec main hand"]     = "Spé principale, main droite",
+    ["Weapon main spec off hand"]      = "Spé principale, main gauche",
+    ["Weapon second spec main hand"]   = "Spé secondaire, main droite",
+    ["Weapon second spec off hand"]    = "Spé secondaire, main gauche",
+    ["Weapon choice tip"] =
+        "L'enchantement ou le poison que l'icône demande sur cette main quand cette spé est "
+        .. "active. « N'importe lequel » se contente de n'importe lequel de votre classe.",
+    ["Weapon any"]                     = "N'importe lequel",
+    ["Weapon rockbiter"]               = "Arme Croque-roc",
+    ["Weapon flametongue"]             = "Arme Langue de feu",
+    ["Weapon frostbrand"]              = "Arme de givre",
+    ["Weapon windfury"]                = "Arme Furie-des-vents",
+    ["Poison instant"]                 = "Poison instantané",
+    ["Poison deadly"]                  = "Poison mortel",
+    ["Poison crippling"]               = "Poison affaiblissant",
+    ["Poison mind"]                    = "Poison de distraction mentale",
+    ["Poison wound"]                   = "Poison douloureux",
     ["Buff tracker blessing"]          = "Bénédiction",
     ["Buff tracker aura"]              = "Aura",
     ["Buff tracker aspect"]            = "Aspect",
@@ -1451,7 +1520,6 @@ OUI:RegisterLocale("frFR", {
     ["Buff tracker weapon"]            = "Enchantement d'arme (huile d'enchanteur, pierre de forgeron)",
     ["Buff tracker food"]              = "Nourriture",
     ["Buff tracker flask"]             = "Flacons",
-    ["Buff tracker elixir"]            = "Élixirs",
 
     -- Module Sparkles (Forever)
     ["Sparkles"]                       = "Scintillements",

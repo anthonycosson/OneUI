@@ -220,6 +220,20 @@ function W.IconBadge(opts)
             button:SetScript("OnClick", function() slot.onClick() end)
         end
 
+        -- **Glisser une icône déplace le cadre.** Une case prend la souris
+        -- pour son clic et son infobulle ; sans contour autour, il ne restait
+        -- presque rien du cadre à saisir. Le geste est rendu au panneau, qui
+        -- refuse lui-même quand il est verrouillé.
+        button:RegisterForDrag("LeftButton")
+        button:SetScript("OnDragStart", function()
+            local start = panel:GetScript("OnDragStart")
+            if start then start(panel) end
+        end)
+        button:SetScript("OnDragStop", function()
+            local stop = panel:GetScript("OnDragStop")
+            if stop then stop(panel) end
+        end)
+
         -- **C'est ici que l'explication vit.** Le cadre ne porte aucun texte :
         -- une case dit ce qui manque par son image, et le reste — son nom, ce
         -- que le clic fera — se lit au survol, comme partout ailleurs dans

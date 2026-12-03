@@ -353,6 +353,10 @@ function OUI:SetEditMode(on)
     end
 
     if not on then wipe(lockedBefore) end
+
+    -- Pour ce qui se verrouille ailleurs que dans un réglage — les notes,
+    -- rangées hors profils —, et qui doit se libérer aussi.
+    self:SendMessage(OUI.MESSAGES.EDIT_MODE, on)
 end
 
 --- Bascule, pour le bouton qui n'a qu'un état à inverser.
@@ -493,6 +497,15 @@ SlashCmdList["ONEUI"] = function(msg)
 
     if arg == "version" then
         OUI:Print(L["Version"], OUI.VERSION)
+        return
+    end
+
+    -- `/oui notes` : la fenêtre d'édition des notes, sans passer par la page.
+    if arg == "notes" or arg == "note" then
+        local mod = registry["Notes"]
+        if mod and mod._active and mod.OpenEditor then
+            OUI.safecall(mod.OpenEditor, mod)
+        end
         return
     end
 

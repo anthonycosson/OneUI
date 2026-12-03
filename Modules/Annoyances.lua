@@ -265,6 +265,25 @@ local function hookWaystoneToast(mod)
 end
 
 -- =========================================================================
+--  L'effet de mort
+-- =========================================================================
+
+--- L'écran gris et flou du joueur mort : un effet plein écran que le client
+--- pilote par une CVar. Elle est **empruntée** (`Core/CVars.lua`) et non
+--- écrite : la valeur du joueur revient quand la case se décoche, même après
+--- un `/reload`. Un client qui ne connaît pas la CVar n'est pas touché.
+local CVAR_DEATH = "ffxDeath"
+
+---@param mod table
+local function applyDeathEffect(mod)
+    if mod:IsEnabled() and mod:Get("hideDeathEffect") then
+        OUI.CVars:Lend(MODULE, CVAR_DEATH, "0")
+    else
+        OUI.CVars:Return(MODULE, CVAR_DEATH)
+    end
+end
+
+-- =========================================================================
 --  Déclaration du module
 -- =========================================================================
 
@@ -299,6 +318,7 @@ OUI:RegisterModule(MODULE, {
         hideLuaErrors     = true,  -- @default-on
 
         hideWaystoneToast = false,
+        hideDeathEffect   = false,
     },
 
     -- Pas d'intitulé de section : la page s'appelle déjà « Nuisances », et le
@@ -328,10 +348,17 @@ OUI:RegisterModule(MODULE, {
             text    = L["Hide waystone discoveries"],
             tooltip = L["Hide waystone discoveries tip"],
         },
+        {
+            type    = "toggle",
+            key     = "hideDeathEffect",
+            text    = L["Hide death effect"],
+            tooltip = L["Hide death effect tip"],
+        },
     },
 
     OnEnable = function(self)
         applyLuaErrors(self)
+        applyDeathEffect(self)
         hookCinematicKeys(self)
 
         -- Les cadres de lecture arrivent avec leur module du client : on
@@ -361,9 +388,11 @@ OUI:RegisterModule(MODULE, {
             savedErrors = nil
         end
         sceneSkipArmed = false
+        OUI.CVars:Return(MODULE, CVAR_DEATH)
     end,
 
     OnSettingChanged = function(self, key)
         if key == nil or key == "hideLuaErrors" then applyLuaErrors(self) end
+        if key == nil or key == "hideDeathEffect" then applyDeathEffect(self) end
     end,
 })

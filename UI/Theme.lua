@@ -829,6 +829,41 @@ T.SIZE = {
     -- rognage, notre contour s'ajoute à ce liseré au lieu de le remplacer, et le
     -- bord paraît deux fois trop épais quoi qu'on fasse.
     SHADE_ICON_CROP = 0.06,
+
+    -- Notes à l'écran (`W.NoteView`). Les corps de texte sont en points de
+    -- police ; l'interligne est un facteur du corps.
+    NOTE_W          = 300,
+    NOTE_W_MIN      = 150,
+    NOTE_W_MAX      = 800,
+    NOTE_W_STEP     = 10,
+    NOTE_PAD        = 10,
+    NOTE_TEXT       = 13,
+    NOTE_H1         = 22,
+    NOTE_H2         = 18,
+    NOTE_H3         = 15,
+    NOTE_LEADING    = 1.3,
+    NOTE_HEADING_GAP = 6,   -- au-dessus d'un titre qui n'ouvre pas la note
+    NOTE_BLANK      = 7,    -- une ligne vide
+    NOTE_INDENT     = 16,   -- par niveau d'une liste
+    NOTE_BULLET_W   = 14,   -- place de la puce ou du numéro
+    NOTE_CHECK      = 18,
+    NOTE_CHECK_GAP  = 4,
+    NOTE_RULE_H     = 1,
+    NOTE_RULE_GAP   = 6,    -- de part et d'autre d'un séparateur
+    NOTE_STRIKE_H   = 1,
+    NOTE_SCALE_MIN  = 0.5,
+    NOTE_SCALE_MAX  = 2.5,
+
+    -- Fenêtre d'édition des notes (`W.NoteEditor`).
+    NOTE_EDITOR_W     = 1060,
+    NOTE_EDITOR_H     = 680,
+    NOTE_LIST_W       = 200,
+    NOTE_TOOL_W       = 34,
+    NOTE_SAVE_W       = 110,  -- Enregistrer, Annuler
+    NOTE_TOOL_GAP     = 4,
+    NOTE_SWATCH       = 18,
+    NOTE_SETTINGS_W   = 410,
+    NOTE_EDIT_TEXT    = 14,
 }
 
 -- =========================================================================
@@ -1024,6 +1059,18 @@ T.TIMING = {
                             -- capteur de molette paraisse instantané, assez long
                             -- pour ne rien coûter — et il ne tourne que pendant
                             -- que la touche est enfoncée
+
+    -- Notes : l'enregistrement d'une frappe attend la fin de la rafale, et une
+    -- police embarquée n'est mesurable qu'une fois chargée par le client : la
+    -- note se remet en page une seconde fois juste après sa première pose.
+    NOTE_SAVE_DELAY  = 0.3,
+    NOTE_FONT_SETTLE = 0.5,
+    -- Relecture des cases hebdomadaires : une minute suffit à les décocher peu
+    -- après la remise à zéro. Le repli, sans l'API du client, est le mercredi
+    -- (`wday` 4, dimanche valant 1) à 7 h, heure locale.
+    NOTE_RESET_CHECK   = 60,
+    WEEKLY_RESET_WDAY  = 4,
+    WEEKLY_RESET_HOUR  = 7,
 }
 
 -- =========================================================================
@@ -1273,6 +1320,15 @@ T.COLOR = {
     -- doit poser une plaque sous un titre blanc, pas éclaircir la colonne. Ce qui
     -- compte est l'**écart** avec `WINDOW`, pas la valeur absolue.
     TITLE_BAND = CreateColor(0.20, 0.20, 0.24),
+    -- Notes (`W.NoteView`) : le corps, les titres, une ligne cochée,
+    -- le trait d'un séparateur et le rappel d'une note vide.
+    NOTE_TEXT    = HIGHLIGHT_FONT_COLOR,
+    NOTE_HEADING = NORMAL_FONT_COLOR,
+    NOTE_DONE    = GREEN_FONT_COLOR,
+    NOTE_RULE    = CreateColor(1.00, 1.00, 1.00),
+    NOTE_EMPTY   = DISABLED_FONT_COLOR,
+    -- La case hebdomadaire, teintée pour se distinguer d'une case ordinaire.
+    NOTE_WEEKLY  = CreateColor(0.55, 0.80, 1.00),
 }
 
 -- Code couleur des deux paliers d'une clé mythique+.
@@ -1508,6 +1564,9 @@ T.ALPHA = {
     GLOW_HALO       = 0.30,
     GLOW_SPARK      = 0.40,
     GLOW_TRAIL      = 0.16,
+    -- Notes : le trait d'un séparateur, et l'opacité du fond d'une note neuve.
+    NOTE_RULE       = 0.35,
+    NOTE_BG_DEFAULT = 0.60,
 }
 
 -- =========================================================================
@@ -2349,6 +2408,59 @@ T.TEXTURE = {
     -- autour d'un bouton : on lit pour savoir *quel asset* résout le problème, on
     -- n'en copie pas le code (règle 8).
     GLOW_SPARK        = "Interface\\Artifacts\\Artifacts",
+
+    -- Notes (`W.NoteView`) : la case d'une ligne à cocher, celle du client
+    -- depuis toujours, présente sur les deux clients.
+    NOTE_CHECK_UP = "Interface\\Buttons\\UI-CheckBox-Up",
+    NOTE_CHECK_ON = "Interface\\Buttons\\UI-CheckBox-Check",
+    NOTE_CHECK_HL = "Interface\\Buttons\\UI-CheckBox-Highlight",
+}
+
+--- Les polices des notes : Noto Sans, embarquée avec sa licence (OFL, voir
+--- `media/fonts/OFL.txt`). Les polices du client n'ont ni italique ni vrai
+--- gras ; ces quatre fichiers sont la seule façon de les avoir.
+T.NOTE_FONT = {
+    REGULAR     = "Interface\\AddOns\\OneUI\\media\\fonts\\NotoSans-Regular.ttf",
+    BOLD        = "Interface\\AddOns\\OneUI\\media\\fonts\\NotoSans-Bold.ttf",
+    ITALIC      = "Interface\\AddOns\\OneUI\\media\\fonts\\NotoSans-Italic.ttf",
+    BOLD_ITALIC = "Interface\\AddOns\\OneUI\\media\\fonts\\NotoSans-BoldItalic.ttf",
+}
+
+--- Pose la police d'une note sur un texte ou une zone de saisie. Un fichier
+--- absent (`SetFont` rend `false`) retombe sur la police de l'interface
+--- plutôt que de laisser un texte vide.
+---@param region table   FontString ou EditBox
+---@param size number
+---@param bold? boolean
+---@param italic? boolean
+function T.SetNoteFont(region, size, bold, italic)
+    local file = T.NOTE_FONT.REGULAR
+    if bold and italic then
+        file = T.NOTE_FONT.BOLD_ITALIC
+    elseif bold then
+        file = T.NOTE_FONT.BOLD
+    elseif italic then
+        file = T.NOTE_FONT.ITALIC
+    end
+    if region:SetFont(file, size, "") then return end
+
+    local fallback = _G[T.FONT.TEXT_BLOCK]
+    local path = fallback and fallback:GetFont()
+    if path then region:SetFont(path, size, "") end
+end
+
+--- Les couleurs qu'une note sait écrire, dans l'ordre de la barre d'outils.
+--- `{rouge}texte{/}` ou `{red}texte{/}` : chaque couleur répond à ses noms
+--- français et anglais, et `{#rrggbb}` reste ouvert à toutes les autres.
+T.NOTE_COLORS = {
+    { key = "red",    names = { "red", "rouge" },             color = CreateColor(1.00, 0.30, 0.30) },
+    { key = "orange", names = { "orange" },                   color = CreateColor(1.00, 0.60, 0.20) },
+    { key = "yellow", names = { "yellow", "jaune" },          color = CreateColor(1.00, 0.90, 0.30) },
+    { key = "green",  names = { "green", "vert" },            color = CreateColor(0.35, 0.90, 0.35) },
+    { key = "blue",   names = { "blue", "bleu" },             color = CreateColor(0.35, 0.65, 1.00) },
+    { key = "purple", names = { "purple", "violet" },         color = CreateColor(0.75, 0.45, 1.00) },
+    { key = "gold",   names = { "gold", "or" },               color = CreateColor(1.00, 0.82, 0.00) },
+    { key = "grey",   names = { "grey", "gray", "gris" },     color = CreateColor(0.60, 0.60, 0.60) },
 }
 
 --- Découpes dans les planches du client, pour les textures qui n'occupent qu'une

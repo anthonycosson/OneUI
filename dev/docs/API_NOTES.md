@@ -5585,3 +5585,19 @@ recharge après une reconnexion : `startTime` 4227623.95, `duration` 169200,
 `GetTime()` 10047.359. Le départ est **dans le futur** : un compteur de 32 bits
 en millisecondes a fait le tour. Retirer 2^32 / 1000 s au départ quand il
 dépasse `GetTime()` donne environ 25 h 30 restantes, la bonne valeur.
+
+## Les notes : polices embarquées et texte en morceaux
+
+- Les polices du client n'ont ni italique ni vrai gras. Les notes embarquent
+  Noto Sans (OFL 1.1, `media/fonts/`), téléchargée depuis
+  `notofonts/notofonts.github.io` (fichiers statiques « hinted ») : la version
+  du dépôt `google/fonts` est une police variable, que le client lirait à son
+  instance par défaut seulement.
+- `FontString:SetFont` rend `false` quand le fichier manque : on retombe alors
+  sur la police de l'interface.
+- Une police chargée pour la première fois peut se mesurer faux
+  (`GetStringWidth`) tant que le client ne l'a pas lue : la première mise en
+  page d'une note est refaite un instant plus tard (`T.TIMING.NOTE_FONT_SETTLE`).
+  Précaution, pas encore constatée en jeu.
+- La zone de saisie ne donne pas sa sélection : la barre d'outils agit sur la
+  ligne du curseur, ou pose ses marques au curseur (`EditBox:Insert`).

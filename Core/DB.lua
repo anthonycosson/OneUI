@@ -45,7 +45,7 @@ local U   = OUI.Util
 local DB = {}
 OUI.DB = DB
 
-local SCHEMA_VERSION   = 23
+local SCHEMA_VERSION   = 24
 local DEFAULT_PROFILE  = "Default"
 
 --- moduleName -> table de défauts (référence, pas une copie)
@@ -832,6 +832,23 @@ function DB:RunMigrations()
             end
         end
         from = 23
+    end
+
+    -- Palier 24 — le suivi des buffs perd son cadre de groupe et son suivi
+    -- des élixirs : leurs réglages n'ont plus de lecteur.
+    if from < 24 then
+        local GONE = {
+            "trackElixir", "showGroup", "previewGroup", "lockedGroup", "centeredGroup",
+            "groupX", "groupY", "groupScale", "groupIconsPerRow", "groupGrowth",
+        }
+
+        for _, profile in pairs(OneUIDB.profiles) do
+            local buffs = profile.modules and profile.modules.BuffTracker
+            if buffs then
+                for i = 1, #GONE do buffs[GONE[i]] = nil end
+            end
+        end
+        from = 24
     end
 
     OneUIDB.schema = math.max(from, SCHEMA_VERSION)

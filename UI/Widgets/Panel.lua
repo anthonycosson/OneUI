@@ -182,6 +182,11 @@ function W.Panel(opts)
     --- à la position rangée. On range donc le zéro, une fois, et tout ce qui lit
     --- la position la voit centrée sans avoir à connaître le réglage.
     function panel:ApplyPosition()
+        -- Pendant un glisser, c'est le curseur qui place le panneau : un
+        -- rafraîchissement (un minuteur, une aura) le renverrait à l'ancienne
+        -- position sous la main du joueur. Le lâcher range puis repose.
+        if self.dragging then return end
+
         local point = anchor()
         if appliedAnchor and appliedAnchor ~= point then savePosition(point) end
         appliedAnchor = point
@@ -208,15 +213,26 @@ function W.Panel(opts)
         -- du réglage. On refuse le geste plutôt que de reposer le panneau après
         -- coup, ce qui le ferait sauter sous le curseur.
         if locked() then return end
+        self.dragging = true
         self:StartMoving()
     end)
     panel:SetScript("OnDragStop", function(self)
+        if not self.dragging then return end
         self:StopMovingOrSizing()
+        self.dragging = false
         savePosition(anchor())
         -- Reposé tout de suite en centre à centre : `StartMoving` laisse le
         -- cadre ancré par le coin que le moteur a choisi, et un ancrage par un
         -- coin ferait glisser le panneau dès que son contenu change de taille.
         self:ApplyPosition()
+    end)
+    -- Caché en plein geste (fin de l'aperçu, combat), le panneau ne reçoit pas
+    -- son lâcher : on clôt le glisser ici, sinon il ne se reposerait plus.
+    panel:HookScript("OnHide", function(self)
+        if not self.dragging then return end
+        self:StopMovingOrSizing()
+        self.dragging = false
+        savePosition(anchor())
     end)
 
     -- ---------------------------------------------------------------------

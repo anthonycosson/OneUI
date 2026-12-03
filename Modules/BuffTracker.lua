@@ -1,32 +1,35 @@
 -- =========================================================================
 --  OneUI — Modules/BuffTracker.lua
---  Suivi des buffs : ce qui manque, dit par des icônes, dans deux cadres.
+--  Suivi des buffs perso : ce qui manque, dit par des icônes.
 --
 --  *Forever* seulement (sa ligne du `.toc` l'écarte de retail) : les
 --  consommables et les buffs de camp listés ici sont ceux de ce client.
 --
---  ## Les buffs perso
+--  ## Les buffs de classe : une case, un buff à la fois
 --
---  Ce qu'on peut se mettre seul. Une icône par buff de classe que le
---  personnage sait lancer (marque et épines pour un druide, armure et
---  intelligence pour un mage…), et une par catégorie pour le reste : camp,
---  enchantement d'arme, nourriture, flacon, élixir. Le chaman et le voleur
---  n'ont qu'une icône de classe, celle de leur enchantement d'arme, demandé sur
---  chaque arme portée. Un buff de classe se clique et se lance sur soi.
+--  Une seule case pour tous les buffs de classe que le personnage sait se
+--  mettre. Elle montre le premier qui manque, dans l'ordre de `CLASS_BUFFS` —
+--  du plus long au plus court : l'intelligence avant l'armure du mage, la
+--  marque avant les épines du druide. Le buff posé, la case passe au suivant,
+--  et disparaît quand tout est là. Un clic lance le buff montré sur soi.
 --
---  ## Les buffs de groupe
+--  ## L'arme du chaman et du voleur
 --
---  Ce que le groupe pourrait donner et qu'on n'a pas, dans un cadre à part,
---  montré seulement en groupe. Un buff n'est attendu que si une classe qui le
---  donne est présente, connectée, et à portée de groupe : les cris et les
---  auras ne touchent que son propre groupe dans un raid. Les bénédictions et
---  les auras de paladin se comptent : autant de différentes que de paladins.
---  Un buff de talent n'est attendu qu'une fois vu sur un membre du groupe :
---  rien d'autre ne dit qu'un prêtre a Esprit divin.
+--  Leur buff de classe est sur l'arme. Le joueur choisit, **par spé**
+--  (principale ou secondaire) et par main, l'enchantement ou le poison
+--  attendu ; « n'importe lequel » se contente de celui de la classe. La case
+--  montre la main droite d'abord, puis la gauche. Le clic lance l'arme du
+--  chaman, ou applique le poison des sacs sur la bonne main.
+--
+--  ## Le reste
+--
+--  Une case par catégorie : camp, enchantement d'arme (huile, pierre),
+--  nourriture, flacon. Le suivi des buffs de groupe et des élixirs a été
+--  retiré en 3.12 (palier 24 de `Core/DB.lua`).
 --
 --  Détail et sources des identifiants : `dev/docs/API_NOTES.md`.
 --
---  Réversibilité (règle 6) : les cadres se cachent, les abonnements tombent.
+--  Réversibilité (règle 6) : le cadre se cache, les abonnements tombent.
 --  Rien n'est modifié dans le jeu, les auras ne sont que lues.
 -- =========================================================================
 
@@ -81,16 +84,13 @@ local ASPECTS      = {
 }
 local TRUESHOT     = { 20906, 20905, 19506, 1299348, 1299346 }
 
--- Bénédictions : une par paladin et par cible, d'où le compte par famille.
 local KINGS     = { 20217, 25898 }
 local MIGHT     = { 25291, 19838, 19837, 19836, 19835, 19834, 19740, 25916, 25782 }
 local WISDOM    = { 25290, 19854, 19853, 19852, 19850, 19742, 25918, 25894 }
 local SALVATION = { 1038, 25895 }
 local LIGHT     = { 19979, 19978, 19977, 25890 }
 local SANCTUARY = { 20914, 20913, 20912, 20911, 25899 }
-local BLESSINGS = { KINGS, MIGHT, WISDOM, SALVATION, LIGHT, SANCTUARY }
 
--- Auras : une par paladin, et chacune ne touche que son groupe.
 local DEVOTION      = { 10293, 10292, 10291, 1032, 643, 10290, 465 }
 local RETRIBUTION   = { 10301, 10300, 10299, 10298, 7294 }
 local CONCENTRATION = { 19746 }
@@ -98,7 +98,6 @@ local SANCTITY      = { 20218 }
 local SHADOW_AURA   = { 19896, 19895, 19876 }
 local FROST_AURA    = { 19898, 19897, 19888 }
 local FIRE_AURA     = { 19900, 19899, 19891 }
-local AURAS = { DEVOTION, RETRIBUTION, CONCENTRATION, SANCTITY, SHADOW_AURA, FROST_AURA, FIRE_AURA }
 
 --- Une liste qui réunit plusieurs sorts différents porte son propre libellé :
 --- le nom de son premier sort ne parlerait que de lui.
@@ -110,72 +109,88 @@ local function titled(list, title)
     return list
 end
 
---- Les buffs de classe perso : une icône par liste, attendue dès que le
---- personnage en connaît un rang. N'importe quel rang, lancé par n'importe qui,
---- la valide.
+--- Les buffs de classe, **du plus long au plus court** : la case montre le
+--- premier qui manque. N'importe quel rang, lancé par n'importe qui, en
+--- valide un. Une aura de paladin ou un aspect ne s'arrête jamais : ils
+--- passent devant.
 local CLASS_BUFFS = {
     MAGE    = { INTELLECT, titled(MAGE_ARMOR, "Buff tracker armor") },
-    PRIEST  = { FORTITUDE, INNER_FIRE, SPIRIT, SHADOW_PROT },
+    PRIEST  = { FORTITUDE, SPIRIT, SHADOW_PROT, INNER_FIRE },
     DRUID   = { WILD, THORNS },
     PALADIN = {
-        titled(merge(KINGS, MIGHT, WISDOM, LIGHT, SALVATION, SANCTUARY), "Buff tracker blessing"),
         titled(merge(DEVOTION, RETRIBUTION, CONCENTRATION, SANCTITY, SHADOW_AURA, FROST_AURA, FIRE_AURA),
                "Buff tracker aura"),
+        titled(merge(KINGS, MIGHT, WISDOM, LIGHT, SALVATION, SANCTUARY), "Buff tracker blessing"),
     },
     WARLOCK = { DEMON_ARMOR },
     WARRIOR = { BATTLE_SHOUT },
     HUNTER  = { titled(ASPECTS, "Buff tracker aspect"), TRUESHOT },
 }
 
---- Les classes dont le buff est **sur l'arme**, demandé sur chaque arme portée.
---- `spells` dit si le personnage sait le poser, `enchants` le reconnaît.
---- `cast` : le clic lance le sort. Le sort de poisons du voleur n'ouvre que
---- la fenêtre de fabrication, il n'a donc rien à lancer.
+--- Les classes dont le buff est **sur l'arme**. Chaque famille porte ses
+--- enchantements (pour la reconnaître) et ses sorts ou ses objets (pour la
+--- poser). `cast` : le clic lance le sort du chaman ; le voleur applique un
+--- poison des sacs. `known` dit si le personnage sait faire.
 local CLASS_WEAPON = {
     SHAMAN = {
-        cast   = true,
-        spells = {
-            16362, 10486, 8235, 8232, 16342, 16341, 16339, 8030, 8027, 8024,
-            16356, 16355, 10456, 8038, 8033, 16316, 16315, 16314, 10399, 8019,
-            8018, 8017,
+        key      = "shaman",
+        cast     = true,
+        families = {
+            { key = "rockbiter",   label = "Weapon rockbiter",
+              spells   = { 16316, 16315, 16314, 10399, 8019, 8018, 8017 },
+              enchants = set({ 29, 6, 1, 503, 1663, 683, 1664, 7568 }) },
+            { key = "flametongue", label = "Weapon flametongue",
+              spells   = { 16342, 16341, 16339, 8030, 8027, 8024 },
+              enchants = set({ 5, 4, 3, 523, 1665, 1666, 7567 }) },
+            { key = "frostbrand",  label = "Weapon frostbrand",
+              spells   = { 16356, 16355, 10456, 8038, 8033 },
+              enchants = set({ 2, 12, 524, 1667, 1668, 7566 }) },
+            { key = "windfury",    label = "Weapon windfury",
+              spells   = { 16362, 10486, 8235, 8232 },
+              enchants = set({ 283, 284, 525, 1669, 7569 }) },
         },
-        enchants = set({
-            29, 6, 1, 503, 1663, 683, 1664, 7568,   -- Arme croque-roc
-            5, 4, 3, 523, 1665, 1666, 7567,         -- Arme langue de feu
-            2, 12, 524, 1667, 1668, 7566,           -- Arme de givre
-            283, 284, 525, 1669, 7569,              -- Arme Furie-des-vents
-        }),
     },
     ROGUE = {
-        cast   = false,
-        spells = { 2842 },
-        enchants = set({
-            323, 324, 325, 623, 624, 625,           -- Instantané
-            7, 8, 626, 627, 2630,                   -- Mortel
-            35, 23, 643,                            -- Distraction mentale
-            703, 704, 705, 706,                     -- Douloureux
-            22, 603,                                -- Affaiblissant
-            7254, 7255, 7256, 7542, 7651,           -- Propres à Forever
-        }),
+        key      = "rogue",
+        cast     = false,
+        known    = { 2842 },
+        families = {
+            { key = "instant",   label = "Poison instant",
+              items    = { 8928, 8927, 8926, 6950, 6949, 6947 },
+              enchants = set({ 323, 324, 325, 623, 624, 625 }) },
+            { key = "deadly",    label = "Poison deadly",
+              items    = { 20844, 8985, 8984, 2893, 2892 },
+              enchants = set({ 7, 8, 626, 627, 2630 }) },
+            { key = "crippling", label = "Poison crippling",
+              items    = { 3776, 3775 },
+              enchants = set({ 22, 603 }) },
+            { key = "mind",      label = "Poison mind",
+              items    = { 9186, 6951, 5237 },
+              enchants = set({ 35, 23, 643 }) },
+            { key = "wound",     label = "Poison wound",
+              items    = { 10922, 10921, 10920, 10918 },
+              enchants = set({ 703, 704, 705, 706 }) },
+        },
+        -- Poisons propres à Forever, de famille inconnue : ils valident
+        -- « n'importe lequel ».
+        extra = set({ 7254, 7255, 7256, 7542, 7651 }),
     },
 }
 
---- Les buffs de groupe. `class` donne le buff, `party` le limite à son propre
---- groupe dans un raid, `talent` ne l'attend qu'une fois vu dans le groupe.
---- `families` se compte : il en faut autant de différentes que de donneurs.
-local GROUP_BUFFS = {
-    { key = "fortitude", class = "PRIEST",  spells = FORTITUDE },
-    { key = "spirit",    class = "PRIEST",  spells = SPIRIT, talent = true },
-    { key = "shadow",    class = "PRIEST",  spells = SHADOW_PROT },
-    { key = "intellect", class = "MAGE",    spells = INTELLECT },
-    { key = "wild",      class = "DRUID",   spells = WILD },
-    { key = "blessings", class = "PALADIN", families = BLESSINGS, icon = KINGS[1],
-      title = "Buff tracker blessings" },
-    { key = "auras",     class = "PALADIN", families = AURAS, icon = DEVOTION[1], party = true,
-      title = "Buff tracker auras" },
-    { key = "shout",     class = "WARRIOR", spells = BATTLE_SHOUT, party = true },
-    { key = "trueshot",  class = "HUNTER",  spells = TRUESHOT, party = true, talent = true },
-}
+--- Pour chaque classe à arme : tous ses enchantements, et ses sorts.
+for _, weapon in pairs(CLASS_WEAPON) do
+    weapon.all = {}
+    local spells = {}
+    for i = 1, #weapon.families do
+        local family = weapon.families[i]
+        for id in pairs(family.enchants) do weapon.all[id] = true end
+        if family.spells then
+            for j = 1, #family.spells do spells[#spells + 1] = family.spells[j] end
+        end
+    end
+    for id in pairs(weapon.extra or {}) do weapon.all[id] = true end
+    weapon.known = weapon.known or spells
+end
 
 -- =========================================================================
 --  Camp, armes et consommables
@@ -262,44 +277,28 @@ local FOOD_ITEMS = {
 --- client, reconnaît un plat que la liste ci-dessus n'aurait pas.
 local WELL_FED = 19705
 
---- Les objets de chaque catégorie de consommables.
-local ITEMS = {
-    flask = {
-        274273, 274275, 274274, 274276, 13513, 13511, 13506, 13512, 13510,
-    },
-    elixir = {
-        250328, 250350, 250335, 250347, 250343, 250338, 250351, 250337, 250329,
-        250348, 250336, 250333, 250341, 20004, 9206, 13454, 13452, 246948,
-        250327, 13453, 9179, 13445, 21546, 9264, 20007, 13447, 9088, 17708,
-        9187, 9155, 6373, 8951,
-    },
+--- Les flacons.
+local FLASKS = {
+    274273, 274275, 274274, 274276, 13513, 13511, 13506, 13512, 13510,
 }
 
---- catégorie -> { ids = sorts, names = noms, pending = objets non résolus }
-local resolved = {}
+--- Les flacons résolus : leurs sorts et leurs noms, et ceux qui attendent le
+--- cache d'objets.
+local flasks = { ids = {}, names = {}, pending = set(FLASKS) }
 
---- Résout les objets dont le client ne connaissait pas encore le sort. Un
+--- Résout les flacons dont le client ne connaissait pas encore le sort. Un
 --- objet absent du cache se demande, et revient par `GET_ITEM_INFO_RECEIVED`.
 local function resolveItems()
     if not (C_Item and C_Item.GetItemSpell) then return end
 
-    for category, items in pairs(ITEMS) do
-        local entry = resolved[category]
-        if not entry then
-            entry = { ids = {}, names = {}, pending = {} }
-            for i = 1, #items do entry.pending[items[i]] = true end
-            resolved[category] = entry
-        end
-
-        for item in pairs(entry.pending) do
-            local name, spellID = C_Item.GetItemSpell(item)
-            if name and spellID then
-                entry.names[name] = true
-                entry.ids[spellID] = true
-                entry.pending[item] = nil
-            elseif C_Item.RequestLoadItemDataByID then
-                C_Item.RequestLoadItemDataByID(item)
-            end
+    for item in pairs(flasks.pending) do
+        local name, spellID = C_Item.GetItemSpell(item)
+        if name and spellID then
+            flasks.names[name] = true
+            flasks.ids[spellID] = true
+            flasks.pending[item] = nil
+        elseif C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(item)
         end
     end
 end
@@ -346,18 +345,26 @@ local function firstOwned(items)
     return nil
 end
 
---- Le nombre d'armes portées : la main droite, et la main gauche quand elle
---- tient une arme et non un bouclier ou un objet de main gauche.
----@return number
-local function equippedWeapons()
-    local count = GetInventoryItemID("player", MAIN_HAND) and 1 or 0
-
+--- La main gauche tient-elle une arme, et non un bouclier ou un objet ?
+---@return boolean
+local function offHandWeapon()
     local off = GetInventoryItemID("player", OFF_HAND)
-    if off and C_Item and C_Item.GetItemInfoInstant then
-        local weaponClass = Enum and Enum.ItemClass and Enum.ItemClass.Weapon or 2
-        if select(6, C_Item.GetItemInfoInstant(off)) == weaponClass then count = count + 1 end
+    if not (off and C_Item and C_Item.GetItemInfoInstant) then return false end
+    local weaponClass = Enum and Enum.ItemClass and Enum.ItemClass.Weapon or 2
+    return select(6, C_Item.GetItemInfoInstant(off)) == weaponClass
+end
+
+--- La spé active : 1 pour la principale, 2 pour la secondaire. Un client
+--- sans double spé n'a que la première.
+---@return number
+local function talentGroup()
+    local group
+    if GetActiveTalentGroup then
+        group = GetActiveTalentGroup()
+    elseif C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup then
+        group = C_SpecializationInfo.GetActiveSpecGroup()
     end
-    return count
+    return group == 2 and 2 or 1
 end
 
 -- =========================================================================
@@ -380,11 +387,16 @@ end
 --- que le client refuse ne doit rien changer à ce qui est affiché.
 local covered = {}
 
---- Buff de groupe -> nombre manquant. Même règle de conservation.
-local missing = {}
+--- Le buff de classe à montrer, et ce que l'arme attend : `{ hand, family }`
+--- (`family` absent : n'importe lequel de la classe). Même conservation.
+local classNext
+local weaponNeed
 
---- Tables de travail d'une lecture (règle 7).
-local found, providers, partyProviders, seen = {}, {}, {}, {}
+--- Table de travail d'une lecture (règle 7).
+local found = {}
+
+--- Enchantements temporaires de chaque main, de la lecture en cours.
+local handMain, handOff = {}, {}
 
 --- Un objet de camp des sacs est-il déjà couvert par son buff de classe ?
 ---@return boolean
@@ -396,38 +408,112 @@ local function campEquivalent()
     return false
 end
 
---- Une aura appartient-elle à cette catégorie de consommables ?
----@param category string
----@param spellID number
----@param name string
----@return boolean
-local function inItems(category, spellID, name)
-    local entry = resolved[category]
-    return entry ~= nil and (entry.ids[spellID] == true or entry.names[name] == true)
+--- Range les enchantements d'un emplacement d'arme dans `into`.
+---@param slot number
+---@param into table
+---@return boolean read  faux si le client a rendu une valeur secrète
+local function slotEnchants(slot, into)
+    for _, enchant in pairs(C_Item.GetWeaponEnchantInfo(slot) or {}) do
+        local id = enchant.enchantID
+        if U.IsSecret(id) then return false end
+        if U.IsTrue(enchant.hasEnchant) and id then into[id] = true end
+    end
+    return true
 end
 
---- Passe en revue les enchantements temporaires des armes.
----@param classEnchants table|nil  ceux du buff d'arme de la classe
----@return boolean|nil oilOrStone  `nil` si le client refuse de répondre
----@return number classCount       armes portant l'enchantement de la classe
-local function readWeapons(classEnchants)
-    if not (C_Item and C_Item.GetWeaponEnchantInfo and Enum and Enum.WeaponSlot) then
-        return false, 0
+--- Les emplacements d'arme du client, dans l'ordre de leurs valeurs : la
+--- main droite d'abord.
+---@return table
+local function weaponSlots()
+    local slots = {}
+    for name, value in pairs(Enum.WeaponSlot) do slots[#slots + 1] = { name = name, value = value } end
+    table.sort(slots, function(a, b) return a.value < b.value end)
+    return slots
+end
+
+--- Relit les enchantements temporaires, main par main.
+---
+--- Sur *Forever*, `C_Item.GetWeaponEnchantInfo(slot)` les rend par
+--- emplacement (`Enum.WeaponSlot`). La main se reconnaît au nom de
+--- l'emplacement ; un nom qui ne dit rien laisse l'ordre décider — la
+--- première valeur est la main droite. Sans cette API, l'ancienne
+--- `GetWeaponEnchantInfo()` rend les deux mains d'un coup.
+---@return boolean read
+local function readHands()
+    wipe(handMain)
+    wipe(handOff)
+
+    if C_Item and C_Item.GetWeaponEnchantInfo and Enum and Enum.WeaponSlot then
+        local slots = weaponSlots()
+        for i = 1, #slots do
+            local name = slots[i].name
+            local into = (name:find("Off") and handOff) or (name:find("Main") and handMain)
+                or (i == 1 and handMain) or (i == 2 and handOff) or nil
+            if into and not slotEnchants(slots[i].value, into) then return false end
+        end
+        return true
     end
 
-    local oilOrStone, classCount = false, 0
-    for _, slot in pairs(Enum.WeaponSlot) do
-        for _, enchant in pairs(C_Item.GetWeaponEnchantInfo(slot)) do
-            local id = enchant.enchantID
-            if U.IsSecret(id) then return nil, 0 end
+    if GetWeaponEnchantInfo then
+        local hasMain, _, _, mainID, hasOff, _, _, offID = GetWeaponEnchantInfo()
+        if U.IsSecret(mainID) or U.IsSecret(offID) then return false end
+        if U.IsTrue(hasMain) and mainID then handMain[mainID] = true end
+        if U.IsTrue(hasOff) and offID then handOff[offID] = true end
+    end
+    return true
+end
 
-            if U.IsTrue(enchant.hasEnchant) then
-                if WEAPON_ENCHANTS[id] then oilOrStone = true end
-                if classEnchants and classEnchants[id] then classCount = classCount + 1 end
+---@param enchants table
+---@param wanted table  ensemble d'enchantements acceptés
+---@return boolean
+local function handHas(enchants, wanted)
+    for id in pairs(enchants) do
+        if wanted[id] then return true end
+    end
+    return false
+end
+
+--- La famille choisie pour cette main dans la spé active, ou `nil` pour
+--- « n'importe laquelle ».
+---@param mod table
+---@param weapon table
+---@param hand string  "Main" ou "Off"
+---@return table|nil
+local function chosenFamily(mod, weapon, hand)
+    local choice = mod:Get(weapon.key .. hand .. talentGroup())
+    for i = 1, #weapon.families do
+        if weapon.families[i].key == choice then return weapon.families[i] end
+    end
+    return nil
+end
+
+--- Ce que l'arme de la classe attend encore : la main droite d'abord.
+---@param mod table
+---@param weapon table
+---@return table|nil
+local function readWeaponNeed(mod, weapon)
+    local hands = {
+        { slot = MAIN_HAND, key = "Main", enchants = handMain, worn = GetInventoryItemID("player", MAIN_HAND) },
+        { slot = OFF_HAND,  key = "Off",  enchants = handOff,  worn = offHandWeapon() },
+    }
+    for i = 1, #hands do
+        local hand = hands[i]
+        if hand.worn then
+            local family = chosenFamily(mod, weapon, hand.key)
+            if not handHas(hand.enchants, family and family.enchants or weapon.all) then
+                return { hand = hand.slot, family = family }
             end
         end
     end
-    return oilOrStone, classCount
+    return nil
+end
+
+--- Une aura est-elle celle d'un flacon ?
+---@param spellID number
+---@param name string
+---@return boolean
+local function isFlask(spellID, name)
+    return flasks.ids[spellID] == true or flasks.names[name] == true
 end
 
 --- Le client accepte-t-il qu'on lise les buffs en ce moment ? Il les rend
@@ -443,13 +529,12 @@ local function aurasReadable()
     return true
 end
 
---- Un buff d'une unité, ou `nil`. Le second retour dit si la lecture a été
+--- Un buff du joueur, ou `nil`. Le second retour dit si la lecture a été
 --- refusée : un refus n'est pas « plus de buffs », il interrompt la lecture.
----@param unit string
 ---@param index number
 ---@return table|nil aura, boolean refused
-local function buffAt(unit, index)
-    local ok, aura = pcall(C_UnitAuras.GetBuffDataByIndex, unit, index)
+local function buffAt(index)
+    local ok, aura = pcall(C_UnitAuras.GetBuffDataByIndex, "player", index)
     if not ok then return nil, true end
     return aura, false
 end
@@ -457,8 +542,9 @@ end
 --- Relit les buffs du joueur. Une valeur secrète interrompt la lecture sans
 --- rien publier : conclure sur une liste incomplète ferait clignoter les
 --- icônes.
+---@param mod table
 ---@return boolean read
-local function scanPlayer()
+local function scanPlayer(mod)
     if not aurasReadable() then return false end
 
     wipe(found)
@@ -466,7 +552,7 @@ local function scanPlayer()
     local wellFed = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(WELL_FED)
 
     local index = 1
-    local aura, refused = buffAt("player", index)
+    local aura, refused = buffAt(index)
     if refused then return false end
     while aura do
         local spellID, name = aura.spellId, aura.name
@@ -475,118 +561,39 @@ local function scanPlayer()
         if spellID then active[spellID] = true end
         if FOOD_AURAS[spellID] or (wellFed and name == wellFed) then found.food = true end
         if CAMP_AURAS[spellID] then found.camp = true end
-        if inItems("flask", spellID, name)  then found.flask  = true end
-        if inItems("elixir", spellID, name) then found.elixir = true end
+        if isFlask(spellID, name) then found.flask = true end
 
         index = index + 1
-        aura, refused = buffAt("player", index)
+        aura, refused = buffAt(index)
         if refused then return false end
     end
 
+    if not readHands() then return false end
+
+    found.weapon = handHas(handMain, WEAPON_ENCHANTS) or handHas(handOff, WEAPON_ENCHANTS)
+    found.camp   = found.camp or campEquivalent()
+
     local class  = UnitClassBase("player")
     local weapon = CLASS_WEAPON[class]
-    local oilOrStone, classCount = readWeapons(weapon and weapon.enchants)
-    if oilOrStone == nil then return false end
-
-    found.weapon = oilOrStone
-    found.camp   = found.camp or campEquivalent()
-    if weapon then found.classWeapon = classCount >= math.max(equippedWeapons(), 1) end
-
-    local lists = CLASS_BUFFS[class]
-    if lists then
-        for i = 1, #lists do found["class" .. i] = anyActive(lists[i]) end
+    if weapon then
+        weaponNeed = readWeaponNeed(mod, weapon)
+        found.classWeapon = weaponNeed == nil
     end
+
+    -- Le premier buff de classe connu qui manque, dans l'ordre de la liste.
+    classNext = nil
+    local lists = CLASS_BUFFS[class] or {}
+    for i = 1, #lists do
+        if firstKnown(lists[i]) and not anyActive(lists[i]) then
+            classNext = lists[i]
+            break
+        end
+    end
+    found.classBuff = classNext == nil
 
     wipe(covered)
     for key, value in pairs(found) do covered[key] = value end
     return true
-end
-
---- Les membres du groupe, un par un : le joueur, puis les autres. `party`
---- s'en tient à son propre groupe, ce qui dans un raid est son sous-groupe.
----@param party boolean
----@param fn fun(unit: string)
-local function eachMember(party, fn)
-    if IsInRaid() and not party then
-        for i = 1, GetNumGroupMembers() do fn("raid" .. i) end
-        return
-    end
-
-    fn("player")
-    for i = 1, GetNumSubgroupMembers() do fn("party" .. i) end
-end
-
---- Les buffs de talent vus sur ce membre du groupe.
----@param unit string
----@param talentSpells table<number, string>  sort -> clé du buff
----@return boolean read
-local function scanTalents(unit, talentSpells)
-    local index = 1
-    local aura, refused = buffAt(unit, index)
-    if refused then return false end
-    while aura do
-        local spellID = aura.spellId
-        if U.IsSecret(spellID) then return false end
-        if talentSpells[spellID] then seen[talentSpells[spellID]] = true end
-
-        index = index + 1
-        aura, refused = buffAt(unit, index)
-        if refused then return false end
-    end
-    return true
-end
-
---- Sort de talent -> clé du buff de groupe, construit une fois.
-local TALENT_SPELLS = {}
-for i = 1, #GROUP_BUFFS do
-    local entry = GROUP_BUFFS[i]
-    if entry.talent then
-        for j = 1, #entry.spells do TALENT_SPELLS[entry.spells[j]] = entry.key end
-    end
-end
-
---- Relit ce que le groupe pourrait donner. Suppose `active` à jour.
-local function scanGroup()
-    wipe(missing)
-    if not IsInGroup() then return end
-
-    wipe(providers)
-    wipe(partyProviders)
-    wipe(seen)
-
-    local unreadable = false
-
-    -- Classes présentes et connectées, au raid et à son propre groupe.
-    eachMember(false, function(unit)
-        if not UnitIsConnected(unit) then return end
-        local class = UnitClassBase(unit)
-        if class then providers[class] = (providers[class] or 0) + 1 end
-        if not scanTalents(unit, TALENT_SPELLS) then unreadable = true end
-    end)
-
-    eachMember(true, function(unit)
-        if not UnitIsConnected(unit) then return end
-        local class = UnitClassBase(unit)
-        if class then partyProviders[class] = (partyProviders[class] or 0) + 1 end
-    end)
-
-    if unreadable then return end
-
-    for i = 1, #GROUP_BUFFS do
-        local entry = GROUP_BUFFS[i]
-        local count = (entry.party and partyProviders or providers)[entry.class] or 0
-
-        if count > 0 and entry.families then
-            local have = 0
-            for j = 1, #entry.families do
-                if anyActive(entry.families[j]) then have = have + 1 end
-            end
-            local lack = math.min(count, #entry.families) - have
-            if lack > 0 then missing[entry.key] = lack end
-        elseif count > 0 and (not entry.talent or seen[entry.key]) and not anyActive(entry.spells) then
-            missing[entry.key] = 1
-        end
-    end
 end
 
 -- =========================================================================
@@ -615,13 +622,13 @@ local function weaponEnchantItem()
         or nil
 end
 
---- Le clic sur l'enchantement d'arme : cet objet, appliqué sur l'arme en main.
+--- Un objet des sacs, appliqué sur l'arme d'un emplacement.
+---@param item number|nil
+---@param slot number
 ---@return table|nil
-local function weaponEnchantAction()
-    local item = weaponEnchantItem()
+local function applyItemAction(item, slot)
     if not item then return nil end
-
-    return { type = "macro", macrotext = ("/use item:%d\n/use %d"):format(item, MAIN_HAND) }
+    return { type = "macro", macrotext = ("/use item:%d\n/use %d"):format(item, slot) }
 end
 
 --- Le clic sur le buff de camp : pose l'objet de camp des sacs.
@@ -679,66 +686,134 @@ local function spellTitle(spell, fallback)
     return name or fallback
 end
 
---- Les catégories perso après les buffs de classe : leur clé, le réglage qui
---- les suit, leur libellé, leur image et leur clic.
+--- Les catégories après le buff de classe : leur clé, le réglage qui les
+--- suit, leur libellé, leur image et leur clic.
 local CATEGORIES = {
     { key = "camp",   setting = "trackCamp",   title = "Buff tracker camp",
       icon = function() return itemIcon(firstOwned(CAMP_ITEMS)) or spellIcon(818) end,
       action = campAction },
     { key = "weapon", setting = "trackWeapon", title = "Buff tracker weapon",
       icon = function() return itemIcon(weaponEnchantItem() or 12404) end,
-      action = weaponEnchantAction },
+      action = function() return applyItemAction(weaponEnchantItem(), MAIN_HAND) end },
     { key = "food",   setting = "trackFood",   title = "Buff tracker food",
       icon = function() return itemIcon(foodItem()) or spellIcon(WELL_FED) end,
       action = foodAction },
     { key = "flask",  setting = "trackFlask",  title = "Buff tracker flask",
       icon = function() return itemIcon(13510) end },
-    { key = "elixir", setting = "trackElixir", title = "Buff tracker elixir",
-      icon = function() return itemIcon(13452) end },
 }
 
---- Les cases des buffs de classe : une par liste de `CLASS_BUFFS`, ou une
---- seule pour une classe à enchantement d'arme. Une liste que le personnage
---- ne sait pas lancer ne garde pas de place.
----@param mod table
----@param slots table
-local function addClassSlots(mod, slots)
-    local class = UnitClassBase("player")
-
-    local function slot(key, spells, action)
-        local function expected() return firstKnown(spells) ~= nil end
-        slots[#slots + 1] = {
-            reserved = function() return mod:Get("trackBuff") == true and expected() end,
-            shown    = function()
-                if not (mod:Get("trackBuff") and expected()) then return false end
-                return mod:Get("preview") == true or not covered[key]
-            end,
-            icon     = function() return spellIcon(firstKnown(spells) or spells[1]) end,
-            title    = spells.title and L[spells.title] or spellTitle(spells[1], L["Buff tracker buff"]),
-            tip      = L[action and "Buff tracker click tip" or "Buff tracker missing tip"],
-            action   = action,
-        }
-    end
-
-    local weapon = CLASS_WEAPON[class]
-    if weapon then
-        slot("classWeapon", weapon.spells,
-             weapon.cast and function() return castAction(weapon.spells) end or nil)
-        return
-    end
-
-    local lists = CLASS_BUFFS[class] or {}
+--- Le premier buff de classe que le personnage connaît, pour l'aperçu.
+---@param lists table
+---@return table|nil
+local function firstKnownList(lists)
     for i = 1, #lists do
-        local spells = lists[i]
-        slot("class" .. i, spells, function() return castAction(spells) end)
+        if firstKnown(lists[i]) then return lists[i] end
     end
+    return nil
+end
+
+--- Le nom d'un buff de classe.
+---@param list table
+---@return string
+local function listTitle(list)
+    return list.title and L[list.title] or spellTitle(list[1], L["Buff tracker buff"])
+end
+
+--- La case des buffs de classe : le premier qui manque, un à la fois.
+---@param mod table
+---@param lists table
+---@return table
+local function classBuffSlot(mod, lists)
+    local function current()
+        return classNext or (mod:Get("preview") and firstKnownList(lists)) or nil
+    end
+    local function expected() return mod:Get("trackBuff") == true and firstKnownList(lists) ~= nil end
+
+    return {
+        reserved = expected,
+        shown    = function()
+            if not expected() then return false end
+            return (mod:Get("preview") == true or not covered.classBuff) and current() ~= nil
+        end,
+        icon     = function()
+            local list = current()
+            return list and spellIcon(firstKnown(list) or list[1])
+        end,
+        title    = L["Buff tracker buff"],
+        tip      = function()
+            local list = current()
+            return list and L["Buff tracker next tip"]:format(listTitle(list)) or ""
+        end,
+        action   = function()
+            local list = current()
+            return list and castAction(list) or nil
+        end,
+    }
+end
+
+--- Ce que montre la case d'arme : la famille attendue, ou la première que
+--- le personnage sait poser quand n'importe laquelle convient.
+---@param weapon table
+---@param need table|nil
+---@return table
+local function weaponFamily(weapon, need)
+    if need and need.family then return need.family end
+    for i = 1, #weapon.families do
+        local family = weapon.families[i]
+        if (family.spells and firstKnown(family.spells)) or (family.items and firstOwned(family.items)) then
+            return family
+        end
+    end
+    return weapon.families[1]
+end
+
+--- La case de l'arme du chaman ou du voleur.
+---@param mod table
+---@param weapon table
+---@return table
+local function classWeaponSlot(mod, weapon)
+    local function expected() return mod:Get("trackBuff") == true and firstKnown(weapon.known) ~= nil end
+    local function need() return weaponNeed or (mod:Get("preview") and { hand = MAIN_HAND }) or nil end
+
+    return {
+        reserved = expected,
+        shown    = function()
+            if not expected() then return false end
+            return mod:Get("preview") == true or not covered.classWeapon
+        end,
+        icon     = function()
+            local family = weaponFamily(weapon, need())
+            if family.spells then return spellIcon(firstKnown(family.spells) or family.spells[1]) end
+            return itemIcon(firstOwned(family.items) or family.items[#family.items])
+        end,
+        title    = L["Buff tracker buff"],
+        tip      = function()
+            local wanted = need()
+            local family = weaponFamily(weapon, wanted)
+            local hand = wanted and wanted.hand == OFF_HAND and L["Off hand"] or L["Main hand"]
+            return L["Buff tracker weapon tip"]:format(L[family.label], hand)
+        end,
+        action   = function()
+            local wanted = need()
+            if not wanted then return nil end
+            local family = weaponFamily(weapon, wanted)
+            if weapon.cast then return castAction(family.spells) end
+            return applyItemAction(firstOwned(family.items), wanted.hand)
+        end,
+    }
 end
 
 ---@param mod table
 ---@return table
 local function personalSlots(mod)
     local slots = {}
-    addClassSlots(mod, slots)
+    local class = UnitClassBase("player")
+
+    if CLASS_WEAPON[class] then
+        slots[#slots + 1] = classWeaponSlot(mod, CLASS_WEAPON[class])
+    elseif CLASS_BUFFS[class] then
+        slots[#slots + 1] = classBuffSlot(mod, CLASS_BUFFS[class])
+    end
 
     for i = 1, #CATEGORIES do
         local category = CATEGORIES[i]
@@ -757,35 +832,14 @@ local function personalSlots(mod)
     return slots
 end
 
----@param mod table
----@return table
-local function groupSlots(mod)
-    local slots = {}
-    for i = 1, #GROUP_BUFFS do
-        local entry = GROUP_BUFFS[i]
-        local icon  = entry.icon or entry.spells[1]
-        slots[i] = {
-            shown = function()
-                if mod:Get("previewGroup") then return true end
-                return IsInGroup() and missing[entry.key] ~= nil
-            end,
-            icon  = function() return spellIcon(icon) end,
-            count = function() return missing[entry.key] end,
-            title = entry.title and L[entry.title] or spellTitle(icon, L["Buff tracker group"]),
-            tip   = L[entry.families and "Buff tracker group count tip" or "Buff tracker group tip"],
-        }
-    end
-    return slots
-end
-
 -- =========================================================================
---  Les cadres
+--  Le cadre
 -- =========================================================================
 
-local badge, groupBadge
+local badge
 
 ---@param mod table
-local function applyPersonal(mod)
+local function apply(mod)
     -- Les cases cliquables sont protégées : tout attend la sortie de combat.
     if InCombatLockdown() then return end
 
@@ -818,53 +872,11 @@ local function applyPersonal(mod)
     badge:Refresh()
 end
 
----@param mod table
-local function applyGroup(mod)
-    if not mod:Get("showGroup") then
-        if groupBadge then groupBadge:Stop() end
-        return
-    end
-
-    if not groupBadge then
-        groupBadge = W.IconBadge({
-            slots      = groupSlots(mod),
-            isLocked   = function() return mod:Get("lockedGroup") == true end,
-            isCentered = function() return mod:Get("centeredGroup") == true end,
-            getPos     = function() return mod:Get("groupX"), mod:Get("groupY") end,
-            setPos     = function(x, y)
-                mod:Set("groupX", x)
-                mod:Set("groupY", y)
-            end,
-            getScale   = function() return mod:Get("groupScale") end,
-            setScale   = function(scale) mod:Set("groupScale", scale) end,
-            getLayout  = function() return mod:Get("groupIconsPerRow"), mod:Get("groupGrowth") end,
-        })
-        if not groupBadge then return end
-    end
-
-    groupBadge:ApplyScale()
-    groupBadge:ApplyLock()
-    groupBadge:ApplyPosition()
-    groupBadge:Refresh()
-end
-
----@param mod table
-local function apply(mod)
-    applyPersonal(mod)
-    applyGroup(mod)
-end
-
---- Relit tout. Le groupe se relit sur les auras du joueur : une lecture du
---- joueur refusée laisse le groupe tel qu'il était.
-local function scan()
-    if scanPlayer() then scanGroup() end
-end
-
 --- Relecture groupée : les auras changent en rafale (règle 7).
 local queueRefresh = U.Debounce(T.TIMING.TRACKING_SETTLE, function()
     local mod = OUI.Modules:Get(MODULE)
     if not (mod and mod:IsEnabled()) then return end
-    scan()
+    scanPlayer(mod)
     apply(mod)
 end)
 
@@ -873,7 +885,7 @@ local queueItems = U.Debounce(T.TIMING.TRACKING_SETTLE, function()
     local mod = OUI.Modules:Get(MODULE)
     if not (mod and mod:IsEnabled()) then return end
     resolveItems()
-    scan()
+    scanPlayer(mod)
     apply(mod)
 end)
 
@@ -905,55 +917,126 @@ for i = 1, #W.ICON_BADGE_GROWTH do
     GROWTH_VALUES[i] = { value = value, label = L["Growth " .. value] }
 end
 
---- Combien d'icônes par ligne, pour un cadre.
----@param key string
----@param needs string
+--- Les choix d'arme d'une classe, pour une liste déroulante : « n'importe
+--- lequel », puis chaque famille.
+---@param weapon table
 ---@return table
-local function perRowOption(key, needs)
-    return {
-        type     = "slider",
-        key      = key,
-        text     = L["Icons per row"],
-        tooltip  = L["Icons per row tip"],
-        min      = 0,
-        max      = T.SIZE.BADGE_PER_ROW_MAX,
-        step     = 1,
-        disabled = requires(needs),
-    }
+local function weaponValues(weapon)
+    local values = { { value = "any", label = L["Weapon any"] } }
+    for i = 1, #weapon.families do
+        local family = weapon.families[i]
+        values[#values + 1] = { value = family.key, label = L[family.label] }
+    end
+    return values
 end
 
---- La taille d'un cadre, en chiffres : la même que sa poignée.
----@param key string
----@param needs string
----@return table
-local function scaleOption(key, needs)
-    return {
+--- La classe du personnage connecté : les choix d'arme ne se montrent qu'au
+--- chaman et au voleur. Le profil est partagé, d'où une clé par classe.
+---@param class string
+---@return fun(): boolean
+local function notClass(class)
+    return function() return UnitClassBase("player") ~= class end
+end
+
+--- Les quatre listes d'une classe à arme : deux spés, deux mains.
+---@param options table
+---@param class string
+local function addWeaponOptions(options, class)
+    local weapon = CLASS_WEAPON[class]
+    local values = weaponValues(weapon)
+    options[#options + 1] = {
+        type = "header", text = L["Buff tracker weapon choice"], indent = true, hidden = notClass(class),
+    }
+    local ROWS = {
+        { group = 1, hand = "Main", text = "Weapon main spec main hand" },
+        { group = 1, hand = "Off",  text = "Weapon main spec off hand" },
+        { group = 2, hand = "Main", text = "Weapon second spec main hand" },
+        { group = 2, hand = "Off",  text = "Weapon second spec off hand" },
+    }
+    for i = 1, #ROWS do
+        local row = ROWS[i]
+        options[#options + 1] = {
+            type     = "dropdown",
+            key      = weapon.key .. row.hand .. row.group,
+            text     = L[row.text],
+            tooltip  = L["Weapon choice tip"],
+            values   = values,
+            hidden   = notClass(class),
+            disabled = requires("show"),
+        }
+    end
+end
+
+local OPTIONS = {
+    { type = "header", text = L["Buff tracker frame"] },
+    {
+        type    = "toggle",
+        key     = "show",
+        text    = L["Buff tracker show"],
+        tooltip = L["Buff tracker show tip"],
+    },
+    {
+        type     = "toggle",
+        key      = "preview",
+        edit     = "preview",
+        text     = L["Buff tracker preview"],
+        tooltip  = L["Buff tracker preview tip"],
+        disabled = requires("show"),
+    },
+    {
+        type     = "toggle",
+        key      = "locked",
+        edit     = "lock",
+        text     = L["Buff tracker lock"],
+        tooltip  = L["Buff tracker lock tip"],
+        disabled = requires("show"),
+    },
+    {
+        type     = "toggle",
+        key      = "centered",
+        text     = L["Center on screen"],
+        tooltip  = L["Center on screen tip"],
+        disabled = requires("show"),
+    },
+    {
         type     = "slider",
-        key      = key,
+        key      = "scale",
         text     = L["Frame scale"],
         tooltip  = L["Frame scale tip"],
         min      = T.SIZE.BADGE_SCALE_MIN,
         max      = T.SIZE.BADGE_SCALE_MAX,
         step     = T.SIZE.FRAME_SCALE_STEP,
         decimals = 2,
-        disabled = requires(needs),
-    }
-end
-
---- Dans quel sens un cadre grandit.
----@param key string
----@param needs string
----@return table
-local function growthOption(key, needs)
-    return {
+        disabled = requires("show"),
+    },
+    {
+        type     = "slider",
+        key      = "iconsPerRow",
+        text     = L["Icons per row"],
+        tooltip  = L["Icons per row tip"],
+        min      = 0,
+        max      = T.SIZE.BADGE_PER_ROW_MAX,
+        step     = 1,
+        disabled = requires("show"),
+    },
+    {
         type     = "dropdown",
-        key      = key,
+        key      = "growth",
         text     = L["Growth direction"],
         tooltip  = L["Growth direction tip"],
         values   = GROWTH_VALUES,
-        disabled = requires(needs),
-    }
-end
+        disabled = requires("show"),
+    },
+
+    { type = "header", text = L["Buff tracker categories"], indent = true },
+    categoryOption("trackBuff",   "Buff tracker buff"),
+    categoryOption("trackCamp",   "Buff tracker camp"),
+    categoryOption("trackWeapon", "Buff tracker weapon"),
+    categoryOption("trackFood",   "Buff tracker food"),
+    categoryOption("trackFlask",  "Buff tracker flask"),
+}
+addWeaponOptions(OPTIONS, "SHAMAN")
+addWeaponOptions(OPTIONS, "ROGUE")
 
 OUI:RegisterModule(MODULE, {
     title    = L["Buff tracker"],
@@ -972,9 +1055,8 @@ OUI:RegisterModule(MODULE, {
         trackWeapon = false,
         trackFood   = false,
         trackFlask  = false,
-        trackElixir = false,
-        -- Position et échelle des cadres : réglages sans contrôle dans la
-        -- page, ils se changent en les faisant glisser ou en tirant leur coin.
+        -- Position et échelle du cadre : réglages sans contrôle dans la
+        -- page, ils se changent en le faisant glisser ou en tirant son coin.
         x     = 0,
         y     = 0,
         scale = 1,
@@ -983,122 +1065,34 @@ OUI:RegisterModule(MODULE, {
         iconsPerRow = 0,
         growth      = "CENTER",
 
-        showGroup     = false,
-        previewGroup  = false,
-        lockedGroup   = false,
-        centeredGroup = false,
-        -- Sous le cadre perso, pour que les deux ne se recouvrent pas.
-        groupX     = 0,
-        groupY     = -2 * T.SIZE.BADGE_ICON,
-        groupScale = 1,
-        groupIconsPerRow = 0,
-        groupGrowth      = "CENTER",
+        -- L'arme attendue, par classe, main et spé : n'importe laquelle tant
+        -- que le joueur n'a rien choisi.
+        shamanMain1 = "any", shamanOff1 = "any", shamanMain2 = "any", shamanOff2 = "any",
+        rogueMain1  = "any", rogueOff1  = "any", rogueMain2  = "any", rogueOff2  = "any",
     },
 
-    options = {
-        { type = "header", text = L["Buff tracker frame"] },
-        {
-            type    = "toggle",
-            key     = "show",
-            text    = L["Buff tracker show"],
-            tooltip = L["Buff tracker show tip"],
-        },
-        {
-            type     = "toggle",
-            key      = "preview",
-            edit     = "preview",
-            text     = L["Buff tracker preview"],
-            tooltip  = L["Buff tracker preview tip"],
-            disabled = requires("show"),
-        },
-        {
-            type     = "toggle",
-            key      = "locked",
-            edit     = "lock",
-            text     = L["Buff tracker lock"],
-            tooltip  = L["Buff tracker lock tip"],
-            disabled = requires("show"),
-        },
-        {
-            type     = "toggle",
-            key      = "centered",
-            text     = L["Center on screen"],
-            tooltip  = L["Center on screen tip"],
-            disabled = requires("show"),
-        },
-        scaleOption("scale", "show"),
-        perRowOption("iconsPerRow", "show"),
-        growthOption("growth", "show"),
-
-        { type = "header", text = L["Buff tracker categories"], indent = true },
-        categoryOption("trackBuff",   "Buff tracker buff"),
-        categoryOption("trackCamp",   "Buff tracker camp"),
-        categoryOption("trackWeapon", "Buff tracker weapon"),
-        categoryOption("trackFood",   "Buff tracker food"),
-        categoryOption("trackFlask",  "Buff tracker flask"),
-        categoryOption("trackElixir", "Buff tracker elixir"),
-
-        { type = "header", text = L["Buff tracker group"] },
-        {
-            type    = "toggle",
-            key     = "showGroup",
-            text    = L["Buff tracker group show"],
-            tooltip = L["Buff tracker group show tip"],
-        },
-        {
-            type     = "toggle",
-            key      = "previewGroup",
-            edit     = "preview",
-            text     = L["Buff tracker preview"],
-            tooltip  = L["Buff tracker group preview tip"],
-            disabled = requires("showGroup"),
-        },
-        {
-            type     = "toggle",
-            key      = "lockedGroup",
-            edit     = "lock",
-            text     = L["Buff tracker lock"],
-            tooltip  = L["Buff tracker lock tip"],
-            disabled = requires("showGroup"),
-        },
-        {
-            type     = "toggle",
-            key      = "centeredGroup",
-            text     = L["Center on screen"],
-            tooltip  = L["Center on screen tip"],
-            disabled = requires("showGroup"),
-        },
-        scaleOption("groupScale", "showGroup"),
-        perRowOption("groupIconsPerRow", "showGroup"),
-        growthOption("groupGrowth", "showGroup"),
-    },
+    options = OPTIONS,
 
     OnEnable = function(self)
         resolveItems()
-        scan()
+        scanPlayer(self)
         apply(self)
 
-        -- Le joueur, et les membres du groupe : un buff de talent se repère
-        -- sur eux.
-        local function onUnit(_, unit)
-            if unit == "player" or (type(unit) == "string"
-               and (unit:find("^party%d+$") or unit:find("^raid%d+$"))) then
-                queueRefresh()
-            end
-        end
-
-        self:RegisterEvent("UNIT_AURA", onUnit)
+        self:RegisterEvent("UNIT_AURA", function(_, unit)
+            if unit == "player" then queueRefresh() end
+        end)
         -- Un enchantement d'arme temporaire n'est pas une aura : c'est
         -- l'inventaire qui annonce sa pose et sa fin.
-        self:RegisterEvent("UNIT_INVENTORY_CHANGED", onUnit)
-        self:RegisterEvent("UNIT_CONNECTION", onUnit)
-        self:RegisterEvent("GROUP_ROSTER_UPDATE", queueRefresh)
+        self:RegisterEvent("UNIT_INVENTORY_CHANGED", function(_, unit)
+            if unit == "player" then queueRefresh() end
+        end)
         self:RegisterEvent("PLAYER_ENTERING_WORLD", queueRefresh)
         self:RegisterEvent("GET_ITEM_INFO_RECEIVED", queueItems)
         -- Ce que le clic utilise dépend des sacs.
         self:RegisterEvent("BAG_UPDATE_DELAYED", queueRefresh)
         -- Rattrape ce que le combat a gelé.
         self:RegisterEvent("PLAYER_REGEN_ENABLED", queueRefresh)
+        -- Un sort appris, ou une spé changée : les deux changent les sorts.
         self:RegisterEvent("SPELLS_CHANGED", function()
             wipe(knownCache)
             queueRefresh()
@@ -1107,10 +1101,11 @@ OUI:RegisterModule(MODULE, {
 
     OnDisable = function()
         if badge then badge:Stop() end
-        if groupBadge then groupBadge:Stop() end
     end,
 
+    -- Un choix d'arme change ce qui est couvert : on relit avant de poser.
     OnSettingChanged = function(self)
+        scanPlayer(self)
         apply(self)
     end,
 })

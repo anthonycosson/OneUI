@@ -106,6 +106,10 @@ UI\Widgets\GroupFilterPanel.lua
 # La fenêtre de copie assemble une fenêtre et une zone défilante : elle vient
 # après les deux.
 UI\Widgets\CopyWindow.lua
+# Les notes : la vue pose ses pièces sur un panneau, l'éditeur assemble une
+# fenêtre, une zone défilante, des cases et des glissières.
+UI\Widgets\NoteView.lua
+UI\Widgets\NoteEditor.lua
 
 # Le moteur du mode sombre trace des bords d'icônes : il vient après la fabrique
 # de widgets, dont il dépend.
@@ -168,6 +172,7 @@ Modules\RaidCooldowns.lua [AllowLoadGameType standard]
 Modules\MythicTimer.lua [AllowLoadGameType standard]
 Modules\RaidPanel.lua
 Modules\CombatLog.lua
+Modules\Notes.lua
 Modules\Annoyances.lua
 # Seul module de la catégorie « Inutile mais indispensable », et il ferme donc la
 # liste comme sa catégorie ferme la barre latérale.
