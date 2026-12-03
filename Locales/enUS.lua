@@ -1247,6 +1247,10 @@ OUI:RegisterLocale("enUS", {
     ["Hide missing tracking in battlegrounds tip"] =
         "No node counts in a battleground: the frame stays hidden there, and comes back "
         .. "when you leave. The preview still shows it.",
+    ["Hide missing tracking when dead"] = "Hide while dead",
+    ["Hide missing tracking when dead tip"] =
+        "Dead or as a ghost, the frame stays hidden, and comes back once you are resurrected. "
+        .. "The preview still shows it.",
     -- Le cadre n'écrit rien : ces deux-là titrent l'infobulle d'une icône, et
     -- c'est le seul endroit où le suivi manquant se nomme.
     ["Herb tracking off"]              = "Herb tracking is off",
@@ -1283,8 +1287,8 @@ OUI:RegisterLocale("enUS", {
         .. "Shaker), with \"Available\" in green or the time left.",
     ["Profession cooldowns preview"]   = "Preview",
     ["Profession cooldowns preview tip"] =
-        "Shows every cooldown with sample times so you can position the frame, even the "
-        .. "ones this character does not have.",
+        "Shows a single cooldown with a sample time so you can position the frame, even if "
+        .. "this character has none.",
     ["Lock profession cooldowns"]      = "Lock the cooldowns",
     ["Lock profession cooldowns tip"] =
         "Freezes the frame where it is and puts its resize handle away. Drag the frame to "

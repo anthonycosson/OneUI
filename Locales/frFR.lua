@@ -1275,6 +1275,10 @@ OUI:RegisterLocale("frFR", {
     ["Hide missing tracking in battlegrounds tip"] =
         "Aucun nœud ne compte en champ de bataille : le cadre y reste caché, et revient "
         .. "à la sortie. L'aperçu, lui, l'affiche quand même.",
+    ["Hide missing tracking when dead"] = "Masquer quand on est mort",
+    ["Hide missing tracking when dead tip"] =
+        "Mort ou fantôme, le cadre reste caché, et revient une fois ressuscité. L'aperçu, lui, "
+        .. "l'affiche quand même.",
     -- Mot pour mot ce que le menu de suivi de la minicarte affiche : c'est là
     -- qu'il faudra aller si l'on préfère cocher soi-même, et un titre qui
     -- nommerait autrement ce qu'on cherche ferait chercher.
@@ -1313,8 +1317,8 @@ OUI:RegisterLocale("frFR", {
         .. "étoffe lunaire, salière), avec « Disponible » en vert ou le temps restant.",
     ["Profession cooldowns preview"]   = "Aperçu",
     ["Profession cooldowns preview tip"] =
-        "Montre toutes les recharges avec des temps d'exemple pour placer le cadre, même "
-        .. "celles que ce personnage n'a pas.",
+        "Montre une seule recharge avec un temps d'exemple pour placer le cadre, même si "
+        .. "ce personnage n'en a aucune.",
     ["Lock profession cooldowns"]      = "Verrouiller les recharges",
     ["Lock profession cooldowns tip"] =
         "Fige le cadre où il est et range sa poignée. Glissez le cadre pour le déplacer, "

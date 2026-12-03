@@ -188,6 +188,8 @@ local function jobShown(mod, job)
     -- L'aperçu passe devant : il sert à placer le cadre, où que l'on soit.
     if mod:Get("preview") then return true end
     if mod:Get("hideInBattleground") and inBattleground() then return false end
+    -- Mort ou fantôme, on ne récolte rien : le rappel attend la résurrection.
+    if mod:Get("hideWhenDead") and UnitIsDeadOrGhost("player") then return false end
 
     local known, active = trackingState(TRACKING_SPELLS[job.key])
     return known and not active
@@ -869,8 +871,14 @@ end
 ---@param entry table
 ---@return boolean
 local function cooldownShown(entry)
-    -- L'aperçu montre toutes les cases : il sert à placer le cadre.
-    return cooldownPreview() or owned(entry)
+    if not cooldownPreview() then return owned(entry) end
+
+    -- L'aperçu ne montre qu'une case, de quoi placer le cadre : la première
+    -- recharge que le personnage a, sinon la première de la liste.
+    for i = 1, #COOLDOWNS do
+        if owned(COOLDOWNS[i]) then return COOLDOWNS[i] == entry end
+    end
+    return COOLDOWNS[1] == entry
 end
 
 ---@param entry table
@@ -1061,6 +1069,7 @@ OUI:RegisterModule(MODULE, {
         lockBadge = false,
         centerBadge = false,
         hideInBattleground = false,
+        hideWhenDead       = false,
         -- Position du cadre, en décalage de centre à centre, et son échelle.
         -- Réglages sans contrôle dans la page : ils se changent en faisant
         -- glisser le cadre, ou en tirant son coin.
@@ -1138,6 +1147,13 @@ OUI:RegisterModule(MODULE, {
             key      = "hideInBattleground",
             text     = L["Hide missing tracking in battlegrounds"],
             tooltip  = L["Hide missing tracking in battlegrounds tip"],
+            disabled = requires("showBadge"),
+        },
+        {
+            type     = "toggle",
+            key      = "hideWhenDead",
+            text     = L["Hide missing tracking when dead"],
+            tooltip  = L["Hide missing tracking when dead tip"],
             disabled = requires("showBadge"),
         },
 
@@ -1280,6 +1296,11 @@ OUI:RegisterModule(MODULE, {
         -- d'un champ de bataille.
         self:RegisterEvent("PLAYER_ENTERING_WORLD", queueRefresh)
         self:RegisterEvent("PLAYER_ENTERING_WORLD", queueLevels)
+
+        -- La mort, le passage en fantôme et la résurrection.
+        self:RegisterEvent("PLAYER_DEAD", queueRefresh)
+        self:RegisterEvent("PLAYER_ALIVE", queueRefresh)
+        self:RegisterEvent("PLAYER_UNGHOST", queueRefresh)
 
         -- Un point de compétence gagné, un métier appris ou oublié.
         self:RegisterEvent("SKILL_LINES_CHANGED", queueLevels)
