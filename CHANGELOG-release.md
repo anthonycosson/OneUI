@@ -1,8 +1,6 @@
-## 3.12.1 — 2026-12-03
+## 3.13.0 — 2026-12-03
 
 ### Added
-- Professions: **Hide while dead** for the missing gathering tracking frame.
-
-### Changed
-- Professions: the cooldowns preview shows a single icon instead of all of them.
+- General: drag an addon's name in the minimap button drawer to reorder the list;
+  the order is kept for all your characters.
 
