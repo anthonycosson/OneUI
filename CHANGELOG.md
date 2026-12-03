@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.12.1 — 2026-12-03
+
 ### Added
 - Professions: **Hide while dead** for the missing gathering tracking frame.
 
