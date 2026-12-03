@@ -265,6 +265,9 @@ local buttonWanted, trayWanted = false, false
 --- choisir entre les deux, et ce choix ne peut pas se prendre ici.
 local modifierClick
 
+--- L'ordre des lignes du tiroir, lu et écrit par le module qui le range.
+local getOrder, setOrder
+
 ---@return boolean
 local function trayLive()
     return trayWanted and buttonWanted
@@ -277,7 +280,10 @@ local function applyTray()
     end
 
     if not Minimap then return end
-    tray = tray or W.Tray(UIParent, L["Addon buttons empty"])
+    tray = tray or W.Tray(UIParent, L["Addon buttons empty"], {
+        get = function() return getOrder and getOrder() end,
+        set = function(order) if setOrder then setOrder(order) end end,
+    })
     Dock:Refresh()
 end
 
@@ -370,9 +376,13 @@ function Dock:SetModifierClick(fn)
     modifierClick = fn
 end
 
---- Les boutons des autres addons sont-ils rangés ?
+--- Les boutons des autres addons sont-ils rangés, et où lit-on leur ordre ?
 ---@param enabled boolean
-function Dock:SetTray(enabled)
+---@param readOrder? fun(): string[]|nil
+---@param writeOrder? fun(order: string[])
+function Dock:SetTray(enabled, readOrder, writeOrder)
+    if readOrder then getOrder = readOrder end
+    if writeOrder then setOrder = writeOrder end
     trayWanted = enabled and true or false
     applyTray()
 end

@@ -30,6 +30,10 @@ local W    = OUI.Widgets
 --- comportement voulu : le cadre est rangé, sa position ne lui appartient plus.
 local function locked() end
 
+---@class OUI.TrayStore
+---@field get fun(): string[]|nil   l'ordre retenu, en noms affichés
+---@field set fun(order: string[])
+
 -- =========================================================================
 --  Le nom de l'addon, tiré du nom du cadre
 -- =========================================================================
@@ -206,10 +210,16 @@ end
 --- Tiroir, fermé au départ. Il se place contre le bouton qui l'ouvre
 --- (`PlaceNear`), et non à une position fixe : c'est ce bouton-là qui décide de
 --- l'endroit, et il se déplace autour de la minicarte.
+---
+--- **L'ordre se choisit à la souris** : on glisse une ligne sur une autre pour
+--- l'y poser. L'ordre retenu est une liste de noms affichés, que l'appelant
+--- range (`store`) ; un addon qui n'y figure pas encore se range après, par
+--- ordre alphabétique.
 ---@param parent table
 ---@param emptyText string  ce qu'on lit quand il n'y a rien à ranger
+---@param store? OUI.TrayStore
 ---@return table
-function W.Tray(parent, emptyText)
+function W.Tray(parent, emptyText, store)
     local panel = CreateFrame("Frame", nil, parent)
     panel:SetSize(T.SIZE.TRAY_CELL, T.SIZE.TRAY_CELL)
     panel:SetClampedToScreen(true)
@@ -244,6 +254,36 @@ function W.Tray(parent, emptyText)
     local order = {}
     --- lignes en réserve : une frame ne se détruit pas (règle 7)
     local rows = {}
+
+    local layout   -- déclarée plus bas
+
+    --- La ligne prise par la souris, et l'instant où elle a été lâchée : le
+    --- relâchement d'un glisser ne doit pas valoir un clic sur le bouton.
+    local dragged
+    local droppedAt
+
+    --- Pose la ligne glissée à la place de celle sous le curseur, et range
+    --- le nouvel ordre.
+    ---@param entry table
+    local function drop(entry)
+        local target
+        for i = 1, #order do
+            if rows[i] and rows[i]:IsShown() and rows[i]:IsMouseOver() then target = i end
+        end
+        if not target or order[target] == entry then return end
+
+        for i = #order, 1, -1 do
+            if order[i] == entry then table.remove(order, i) end
+        end
+        table.insert(order, target, entry)
+
+        if store and store.set then
+            local labels = {}
+            for i = 1, #order do labels[i] = order[i].label end
+            store.set(labels)
+        end
+        layout()
+    end
 
     --- Ligne du tiroir : le bouton emprunté à gauche, le nom de son addon à
     --- droite. Même disposition et même police que le menu de téléportation —
@@ -285,18 +325,48 @@ function W.Tray(parent, emptyText)
         end)
 
         row:SetScript("OnClick", function(self, mouseButton)
+            if droppedAt == GetTime() then return end
             press(self.entry, mouseButton)
+        end)
+
+        -- Glisser le nom réordonne. Le bouton emprunté garde ses propres
+        -- gestes : c'est la partie texte de la ligne qui se prend.
+        row:RegisterForDrag("LeftButton")
+        row:SetScript("OnDragStart", function(self)
+            dragged = self.entry
+            self:SetAlpha(T.ALPHA.TRAY_DRAGGED)
+        end)
+        row:SetScript("OnDragStop", function(self)
+            self:SetAlpha(1)
+            droppedAt = GetTime()
+            local entry = dragged
+            dragged = nil
+            if entry then drop(entry) end
         end)
 
         rows[index] = row
         return row
     end
 
-    --- Empile les lignes. Trié sur le nom **affiché** : `GetChildren` ne garantit
-    --- aucun ordre, et une liste qui se réarrange à chaque session serait
-    --- illisible.
-    local function layout()
-        table.sort(order, function(a, b) return a.label < b.label end)
+    --- Trie dans l'ordre que le joueur a choisi, les autres après par nom
+    --- **affiché** : `GetChildren` ne garantit aucun ordre, et une liste qui se
+    --- réarrange à chaque session serait illisible.
+    local function sortOrder()
+        local rank = {}
+        local saved = store and store.get and store.get() or {}
+        for i = 1, #saved do
+            if rank[saved[i]] == nil then rank[saved[i]] = i end
+        end
+        table.sort(order, function(a, b)
+            local ra, rb = rank[a.label], rank[b.label]
+            if ra and rb then return ra < rb end
+            if ra or rb then return ra ~= nil end
+            return a.label < b.label
+        end)
+    end
+
+    --- Empile les lignes, dans l'ordre de `order`.
+    function layout()
 
         local count = #order
         local y     = -T.SIZE.TRAY_PAD
@@ -367,7 +437,10 @@ function W.Tray(parent, emptyText)
             end
         end
 
-        if changed then layout() end
+        if changed then
+            sortOrder()
+            layout()
+        end
     end
 
     --- Rend chaque cadre à l'endroit exact où il a été pris.

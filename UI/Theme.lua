@@ -1494,6 +1494,7 @@ T.ALPHA = {
     -- fond)`). Les monter d'autant conserve le saut visible entre une ligne au
     -- repos, survolée et sélectionnée, qui est tout ce que ces valeurs servent.
     ROW_HOVER      = 0.20,
+    TRAY_DRAGGED   = 0.45,   -- ligne du tiroir tenue par la souris
     ROW_SELECTED   = 0.36,
     ROW_FLASH      = 0.45,  -- mise en évidence d'une ligne atteinte par la
                             -- recherche : plus forte que la sélection, elle doit

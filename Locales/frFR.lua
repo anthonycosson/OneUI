@@ -493,7 +493,8 @@ OUI:RegisterLocale("frFR", {
     ["Group addon buttons"]            = "Regrouper les boutons d'addons",
     ["Group addon buttons warning"] =
         "Le clic gauche sur le bouton de minicarte ouvre alors la liste des addons : "
-        .. "les options de OneUI passent au clic droit.",
+        .. "les options de OneUI passent au clic droit. Glissez le nom d'un addon dans la "
+        .. "liste pour changer sa place.",
     ["Group addon buttons tip"] =
         "Range les boutons de minicarte des autres addons dans un tiroir. Clic gauche sur le "
         .. "bouton OneUI pour les retrouver. Éteindre le réglage remet chaque bouton "

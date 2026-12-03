@@ -158,7 +158,11 @@ end
 
 ---@param mod table
 local function applyMinimapTray(mod)
-    OUI.MinimapDock:SetTray(mod:Get("tray"))
+    -- L'ordre des addons dans le tiroir n'est pas un réglage : il se choisit à
+    -- la souris, vaut pour tous les personnages, et n'a pas de défaut.
+    OUI.MinimapDock:SetTray(mod:Get("tray"),
+        function() return mod:AccountData().trayOrder end,
+        function(order) mod:AccountData().trayOrder = order end)
 end
 
 -- =========================================================================

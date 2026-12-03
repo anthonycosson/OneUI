@@ -410,7 +410,8 @@ OUI:RegisterLocale("enUS", {
     -- Avertissement rouge sous la case, pas une infobulle : voir `General.lua`.
     ["Group addon buttons warning"] =
         "Left-clicking the minimap button then opens the addon list: OneUI's "
-        .. "options move to the right click.",
+        .. "options move to the right click. Drag an addon's name in the list to change "
+        .. "its place.",
     -- Trois phrases au plus, et la première dit le geste : c'est la seule chose
     -- qu'il faut savoir pour retrouver ses boutons une fois qu'ils ont disparu
     -- du pourtour de la carte.
