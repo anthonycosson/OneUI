@@ -1376,12 +1376,11 @@ OUI:RegisterLocale("frFR", {
     ["Show on hover"]                  = "Afficher seulement au survol",
     ["Show on hover tip"] =
         "La note reste invisible tant que le curseur ne passe pas dessus. Le mode édition la montre toujours.",
-    ["Edit button"]                    = "Bouton d'édition",
-    ["Edit button tip"] =
-        "Un crayon dans le coin haut-droit de la note l'ouvre ici en un clic, même quand "
-        .. "la note est verrouillée.",
     ["Edit note"]                      = "Éditer la note",
     ["Edit note tip"]                  = "Ouvre cette note dans la fenêtre des notes.",
+    ["Collapse note"]                  = "Réduire",
+    ["Collapse note tip"]              = "Réduit la note à un petit bandeau qui porte son nom.",
+    ["Expand note tip"]                = "Montre de nouveau toute la note.",
     ["Save"]                           = "Enregistrer",
     ["Discard"]                        = "Ne pas enregistrer",
     ["Note unsaved confirm"]           = "Enregistrer les modifications de « %s » ?",

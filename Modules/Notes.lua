@@ -182,10 +182,20 @@ function applyNote(mod, note)
             -- Même chose pour le survol : en mode édition, tout se voit.
             revealOnHover = function() return note.hoverOnly == true and not OUI:IsEditMode() end,
             -- Le crayon du coin ouvre la fenêtre sur cette note, même verrouillée.
-            hasEditButton = function() return note.editButton == true end,
             onEdit        = function() openEditor(mod, note) end,
             editTitle     = L["Edit note"],
             editTip       = L["Edit note tip"],
+            -- L'œil, à sa gauche, réduit la note à un bandeau à son nom.
+            isCollapsed   = function() return note.collapsed == true end,
+            getTitle      = function() return note.title or "" end,
+            onCollapse    = function()
+                note.collapsed = not note.collapsed
+                view:Refresh()
+            end,
+            collapseTitle = L["Collapse note"],
+            collapseTip   = function()
+                return L[note.collapsed and "Expand note tip" or "Collapse note tip"]
+            end,
             getPos        = function() return note.x or 0, note.y or 0 end,
             setPos        = function(x, y) note.x, note.y = x, y end,
             getScale      = function() return note.scale end,
@@ -229,7 +239,6 @@ local function newNote(mod)
         shown      = true,
         locked     = false,
         hoverOnly  = false,
-        editButton = false,
         background = true,
         opacity    = T.ALPHA.NOTE_BG_DEFAULT,
         width      = T.SIZE.NOTE_W,
@@ -265,9 +274,10 @@ function openEditor(mod, target)
             delete   = function(note) deleteNote(mod, note) end,
             setField = function(note, key, value)
                 note[key] = value
-                if key == "text" then
+                -- Le titre est écrit sur le bandeau d'une note réduite.
+                if key == "text" or key == "title" then
                     queueRefresh()
-                elseif key ~= "title" then
+                else
                     applyNote(mod, note)
                 end
             end,

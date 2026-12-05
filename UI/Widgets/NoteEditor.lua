@@ -308,8 +308,6 @@ function W.NoteEditor(globalName, opts)
           text = L["Show on hover"], tip = L["Show on hover tip"] },
         { column = 1, kind = "toggle", key = "background",
           text = L["Black background"], tip = L["Black background tip"] },
-        { column = 2, kind = "toggle", key = "editButton",
-          text = L["Edit button"], tip = L["Edit button tip"] },
         { column = 2, kind = "slider", key = "opacity",
           text = L["Background opacity"], tip = L["Background opacity tip"],
           min = 0, max = 1, step = T.SIZE.FRAME_SCALE_STEP, decimals = 2 },

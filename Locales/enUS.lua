@@ -1345,12 +1345,11 @@ OUI:RegisterLocale("enUS", {
     ["Show on hover"]                  = "Show only on mouseover",
     ["Show on hover tip"] =
         "The note stays invisible until the cursor passes over it. Edit mode always shows it.",
-    ["Edit button"]                    = "Edit button",
-    ["Edit button tip"] =
-        "A pencil in the note's top-right corner opens it here in one click, even when "
-        .. "the note is locked.",
     ["Edit note"]                      = "Edit the note",
     ["Edit note tip"]                  = "Opens this note in the notes window.",
+    ["Collapse note"]                  = "Collapse",
+    ["Collapse note tip"]              = "Shrinks the note to a small banner with its name.",
+    ["Expand note tip"]                = "Shows the whole note again.",
     ["Save"]                           = "Save",
     ["Discard"]                        = "Don't save",
     ["Note unsaved confirm"]           = "Save the changes to \"%s\"?",

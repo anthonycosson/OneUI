@@ -2417,6 +2417,8 @@ T.TEXTURE = {
     NOTE_CHECK_HL = "Interface\\Buttons\\UI-CheckBox-Highlight",
     -- Le crayon de note des listes de guilde : même âge, mêmes deux clients.
     NOTE_EDIT     = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
+    -- L'œil : une icône de sort présente depuis toujours sur les deux clients.
+    NOTE_COLLAPSE = "Interface\\Icons\\Spell_Shadow_EvilEye",
 }
 
 --- Les polices des notes : Noto Sans, embarquée avec sa licence (OFL, voir

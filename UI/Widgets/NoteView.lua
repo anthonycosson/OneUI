@@ -38,10 +38,14 @@ local W    = OUI.Widgets
 ---@field hasBackground fun(): boolean
 ---@field getOpacity fun(): number
 ---@field revealOnHover? fun(): boolean     vrai : la note ne paraît qu'au survol
----@field onEdit? fun()                      clic sur le bouton d'édition du coin
----@field hasEditButton? fun(): boolean      montre ce bouton
+---@field onEdit? fun()                      clic sur le crayon du coin
 ---@field editTitle? string
 ---@field editTip? string
+---@field onCollapse? fun()                  clic sur l'œil du coin
+---@field isCollapsed? fun(): boolean        vrai : la note n'est qu'un bandeau à son nom
+---@field getTitle? fun(): string            le nom écrit sur ce bandeau
+---@field collapseTitle? string
+---@field collapseTip? string|fun(): string
 ---@field getPos? fun(): number, number
 ---@field setPos? fun(x: number, y: number)
 ---@field isLocked? fun(): boolean
@@ -198,24 +202,49 @@ function W.NoteView(opts)
     local border = W.PanelChrome(panel)
     local background = panel.background
 
-    -- Le bouton d'édition, dans le coin haut-droit de la note. Les premières
-    -- lignes s'arrêtent avant lui (voir `Refresh`). Il garde sa souris quand
-    -- la note est verrouillée, comme les cases à cocher : c'est le cadre qui
-    -- laisse passer les clics, pas ce qu'il porte.
-    local editButton
-    if opts.onEdit then
+    -- **Les boutons du coin haut-droit** : le crayon (éditer) et, à sa gauche,
+    -- l'œil (réduire en bandeau). Les premières lignes s'arrêtent avant eux
+    -- (voir `Refresh`). Ils gardent leur souris quand la note est verrouillée,
+    -- comme les cases à cocher : c'est le cadre qui laisse passer les clics,
+    -- pas ce qu'il porte.
+    local cornerW = 0
+    local lastCorner
+
+    ---@param texture string
+    ---@param onClick fun()
+    ---@param title string|nil
+    ---@param tip string|fun(): string|nil
+    local function cornerButton(texture, onClick, title, tip)
         local size = S.TEXT_BLOCK_BUTTON
-        editButton = CreateFrame("Button", nil, panel)
-        editButton:SetSize(size, size)
-        editButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -pad / 2, -pad / 2)
-        editButton:SetNormalTexture(T.TEXTURE.NOTE_EDIT)
-        editButton:SetHighlightTexture(T.TEXTURE.ICON_HIGHLIGHT, "ADD")
-        editButton:SetScript("OnClick", function()
+        local button = CreateFrame("Button", nil, panel)
+        button:SetSize(size, size)
+        if lastCorner then
+            button:SetPoint("RIGHT", lastCorner, "LEFT", -S.TEXT_BLOCK_BUTTON_GAP, 0)
+        else
+            button:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -pad / 2, -pad / 2)
+        end
+        button:SetNormalTexture(texture)
+        button:SetHighlightTexture(T.TEXTURE.ICON_HIGHLIGHT, "ADD")
+        button:SetScript("OnClick", function()
             PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-            opts.onEdit()
+            onClick()
         end)
-        W.Tooltip(editButton, opts.editTitle, opts.editTip)
-        editButton:Hide()
+        W.Tooltip(button, title, tip)
+        cornerW = cornerW + size + S.TEXT_BLOCK_BUTTON_GAP
+        lastCorner = button
+        return button
+    end
+
+    if opts.onEdit then
+        cornerButton(T.TEXTURE.NOTE_EDIT, opts.onEdit, opts.editTitle, opts.editTip)
+    end
+    if opts.onCollapse then
+        cornerButton(T.TEXTURE.NOTE_COLLAPSE, opts.onCollapse, opts.collapseTitle, opts.collapseTip)
+    end
+
+    ---@return boolean
+    local function collapsed()
+        return opts.isCollapsed ~= nil and opts.isCollapsed() == true
     end
 
     local setFont = T.SetNoteFont
@@ -417,16 +446,28 @@ function W.NoteView(opts)
         right = fullRight
         local y, index, shown = pad, 0, false
 
-        -- Le crayon occupe le haut du bord droit : une ligne qui commence à
-        -- sa hauteur s'arrête avant lui.
-        local editShown = editButton ~= nil and opts.hasEditButton ~= nil and opts.hasEditButton() == true
-        if editButton then editButton:SetShown(editShown) end
-        local editBottom = pad / 2 + S.TEXT_BLOCK_BUTTON
-        local editRight  = width - pad / 2 - S.TEXT_BLOCK_BUTTON - S.TEXT_BLOCK_BUTTON_GAP
+        -- Les boutons du coin occupent le haut du bord droit : une ligne qui
+        -- commence à leur hauteur s'arrête avant eux.
+        local cornerBottom = pad / 2 + S.TEXT_BLOCK_BUTTON
+        local cornerRight  = width - pad / 2 - cornerW
+
+        -- **Réduite, la note n'est plus qu'un bandeau à son nom**, juste assez
+        -- large pour lui et les boutons : on la retrouve, on la rouvre d'un
+        -- clic sur l'œil, et elle ne cache plus rien.
+        local folded = collapsed()
+        if folded then
+            local title = opts.getTitle and opts.getTitle() or ""
+            local titleW = widthOf(title, S.NOTE_TEXT, true, false)
+            width = math.min(width, math.ceil(pad + titleW + S.TEXT_BLOCK_BUTTON_GAP + cornerW + pad / 2))
+            right = width - pad / 2 - cornerW
+            y = flow({ { text = title } }, pad, y, S.NOTE_TEXT, { bold = true, color = T.COLOR.NOTE_HEADING })
+            shown = true
+        end
 
         for line in lines(opts.getText()) do
+            if folded then break end
             index = index + 1
-            right = (editShown and y < editBottom) and math.min(fullRight, editRight) or fullRight
+            right = (cornerW > 0 and y < cornerBottom) and math.min(fullRight, cornerRight) or fullRight
             local block = parseBlock(line)
             local indent = pad + (block.level or 0) * S.NOTE_INDENT
             local body = S.NOTE_TEXT
