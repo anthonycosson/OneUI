@@ -1,6 +1,6 @@
-## 3.13.0 — 2026-12-03
+## 3.14.0 — 2026-12-05
 
 ### Added
-- General: drag an addon's name in the minimap button drawer to reorder the list;
-  the order is kept for all your characters.
+- Notes: **Edit button**, a pencil in the note's top-right corner that opens
+  it in the notes window, even when the note is locked.
 
