@@ -316,6 +316,10 @@ OUI:RegisterModule(MODULE, {
 
         self:RegisterMessage(OUI.MESSAGES.EDIT_MODE, function() applyAll(self) end)
 
+        -- La fin d'un écran de chargement : au premier lancement du jeu, la
+        -- police des notes n'est souvent prête qu'à ce moment.
+        self:RegisterEvent("PLAYER_ENTERING_WORLD", queueRefresh)
+
         -- La remise à zéro peut tomber en jeu : on la guette, lentement.
         if not resetTicker then
             resetTicker = C_Timer.NewTicker(T.TIMING.NOTE_RESET_CHECK, function()

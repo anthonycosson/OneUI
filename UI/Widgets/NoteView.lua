@@ -573,9 +573,33 @@ function W.NoteView(opts)
         self:EnableMouse(not (opts.isLocked and opts.isLocked() == true))
     end
 
-    --- Une police embarquée n'est mesurée juste qu'une fois chargée : la toute
-    --- première mise en page est refaite un instant plus tard.
+    --- **Une police embarquée n'est mesurée juste qu'une fois chargée**, et au
+    --- tout premier lancement du jeu elle arrive tard — après l'écran de
+    --- chargement, parfois plusieurs secondes après la première pose. La note
+    --- mesure donc un texte témoin à intervalle régulier, un temps, et se
+    --- remet en page dès que la mesure bouge : la police vient d'arriver.
     local settled = false
+    local SAMPLE = "Notes 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz"
+
+    ---@return number
+    local function sampleWidth()
+        measured = nil   -- la police est reposée : une police arrivée entre-temps est prise
+        local plain = widthOf(SAMPLE, S.NOTE_TEXT, false, false)
+        local bold  = widthOf(SAMPLE, S.NOTE_TEXT, true, false)
+        return plain + bold
+    end
+
+    local function watchFont()
+        local last = sampleWidth()
+        local ticks = math.floor(T.TIMING.NOTE_FONT_WATCH / T.TIMING.NOTE_FONT_SETTLE)
+        C_Timer.NewTicker(T.TIMING.NOTE_FONT_SETTLE, function()
+            local now = sampleWidth()
+            if now ~= last then
+                last = now
+                if panel:IsShown() then panel:Refresh() end
+            end
+        end, ticks)
+    end
 
     --- Pose la note : échelle, verrou, position, contenu.
     function panel:Apply()
@@ -589,6 +613,9 @@ function W.NoteView(opts)
 
         if not settled then
             settled = true
+            watchFont()
+            -- Et une fois quoi qu'il arrive, comme avant : une police déjà
+            -- chargée au premier passage ne bougera pas la mesure.
             C_Timer.After(T.TIMING.NOTE_FONT_SETTLE, function()
                 if self:IsShown() then self:Refresh() end
             end)

@@ -1062,9 +1062,11 @@ T.TIMING = {
 
     -- Notes : l'enregistrement d'une frappe attend la fin de la rafale, et une
     -- police embarquée n'est mesurable qu'une fois chargée par le client : la
-    -- note se remet en page une seconde fois juste après sa première pose.
+    -- note surveille, à ce rythme et pendant ce temps après sa première pose,
+    -- la largeur d'un texte témoin, et se remet en page quand elle bouge.
     NOTE_SAVE_DELAY  = 0.3,
     NOTE_FONT_SETTLE = 0.5,
+    NOTE_FONT_WATCH  = 15,
     -- Relecture des cases hebdomadaires : une minute suffit à les décocher peu
     -- après la remise à zéro. Le repli, sans l'API du client, est le mercredi
     -- (`wday` 4, dimanche valant 1) à 7 h, heure locale.
