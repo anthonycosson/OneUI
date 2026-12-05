@@ -81,6 +81,7 @@ local function toggleLine(text, index)
 end
 
 local editor
+local openEditor   -- déclarée plus bas
 
 -- =========================================================================
 --  Les cases hebdomadaires
@@ -180,6 +181,11 @@ function applyNote(mod, note)
             isLocked      = function() return note.locked == true and not OUI:IsEditMode() end,
             -- Même chose pour le survol : en mode édition, tout se voit.
             revealOnHover = function() return note.hoverOnly == true and not OUI:IsEditMode() end,
+            -- Le crayon du coin ouvre la fenêtre sur cette note, même verrouillée.
+            hasEditButton = function() return note.editButton == true end,
+            onEdit        = function() openEditor(mod, note) end,
+            editTitle     = L["Edit note"],
+            editTip       = L["Edit note tip"],
             getPos        = function() return note.x or 0, note.y or 0 end,
             setPos        = function(x, y) note.x, note.y = x, y end,
             getScale      = function() return note.scale end,
@@ -223,6 +229,7 @@ local function newNote(mod)
         shown      = true,
         locked     = false,
         hoverOnly  = false,
+        editButton = false,
         background = true,
         opacity    = T.ALPHA.NOTE_BG_DEFAULT,
         width      = T.SIZE.NOTE_W,
@@ -247,8 +254,10 @@ local function deleteNote(mod, note)
     if views[note.id] then views[note.id]:Stop() end
 end
 
+--- Ouvre la fenêtre, sur `target` quand elle est donnée.
 ---@param mod table
-local function openEditor(mod)
+---@param target? table
+function openEditor(mod, target)
     if not editor then
         editor = W.NoteEditor("OneUINoteEditor", {
             notes    = function() return notes(mod) end,
@@ -264,7 +273,7 @@ local function openEditor(mod)
             end,
         })
     end
-    editor:Open()
+    editor:Open(target)
 end
 
 -- =========================================================================

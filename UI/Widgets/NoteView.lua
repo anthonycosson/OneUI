@@ -38,6 +38,10 @@ local W    = OUI.Widgets
 ---@field hasBackground fun(): boolean
 ---@field getOpacity fun(): number
 ---@field revealOnHover? fun(): boolean     vrai : la note ne paraît qu'au survol
+---@field onEdit? fun()                      clic sur le bouton d'édition du coin
+---@field hasEditButton? fun(): boolean      montre ce bouton
+---@field editTitle? string
+---@field editTip? string
 ---@field getPos? fun(): number, number
 ---@field setPos? fun(x: number, y: number)
 ---@field isLocked? fun(): boolean
@@ -193,6 +197,26 @@ function W.NoteView(opts)
     -- contour reste net, même sur un fond presque transparent.
     local border = W.PanelChrome(panel)
     local background = panel.background
+
+    -- Le bouton d'édition, dans le coin haut-droit de la note. Les premières
+    -- lignes s'arrêtent avant lui (voir `Refresh`). Il garde sa souris quand
+    -- la note est verrouillée, comme les cases à cocher : c'est le cadre qui
+    -- laisse passer les clics, pas ce qu'il porte.
+    local editButton
+    if opts.onEdit then
+        local size = S.TEXT_BLOCK_BUTTON
+        editButton = CreateFrame("Button", nil, panel)
+        editButton:SetSize(size, size)
+        editButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -pad / 2, -pad / 2)
+        editButton:SetNormalTexture(T.TEXTURE.NOTE_EDIT)
+        editButton:SetHighlightTexture(T.TEXTURE.ICON_HIGHLIGHT, "ADD")
+        editButton:SetScript("OnClick", function()
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            opts.onEdit()
+        end)
+        W.Tooltip(editButton, opts.editTitle, opts.editTip)
+        editButton:Hide()
+    end
 
     local setFont = T.SetNoteFont
 
@@ -389,11 +413,20 @@ function W.NoteView(opts)
         for key in pairs(used) do used[key] = 0 end
 
         local width = opts.getWidth() or S.NOTE_W
-        right = width - pad
+        local fullRight = width - pad
+        right = fullRight
         local y, index, shown = pad, 0, false
+
+        -- Le crayon occupe le haut du bord droit : une ligne qui commence à
+        -- sa hauteur s'arrête avant lui.
+        local editShown = editButton ~= nil and opts.hasEditButton ~= nil and opts.hasEditButton() == true
+        if editButton then editButton:SetShown(editShown) end
+        local editBottom = pad / 2 + S.TEXT_BLOCK_BUTTON
+        local editRight  = width - pad / 2 - S.TEXT_BLOCK_BUTTON - S.TEXT_BLOCK_BUTTON_GAP
 
         for line in lines(opts.getText()) do
             index = index + 1
+            right = (editShown and y < editBottom) and math.min(fullRight, editRight) or fullRight
             local block = parseBlock(line)
             local indent = pad + (block.level or 0) * S.NOTE_INDENT
             local body = S.NOTE_TEXT

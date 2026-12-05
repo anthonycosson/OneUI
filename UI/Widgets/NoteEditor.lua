@@ -308,6 +308,8 @@ function W.NoteEditor(globalName, opts)
           text = L["Show on hover"], tip = L["Show on hover tip"] },
         { column = 1, kind = "toggle", key = "background",
           text = L["Black background"], tip = L["Black background tip"] },
+        { column = 2, kind = "toggle", key = "editButton",
+          text = L["Edit button"], tip = L["Edit button tip"] },
         { column = 2, kind = "slider", key = "opacity",
           text = L["Background opacity"], tip = L["Background opacity tip"],
           min = 0, max = 1, step = T.SIZE.FRAME_SCALE_STEP, decimals = 2 },
@@ -497,9 +499,16 @@ function W.NoteEditor(globalName, opts)
         updateButtons()
     end
 
-    --- Ouvre la fenêtre sur la note en cours, ou la première.
-    function frame:Open()
+    --- Ouvre la fenêtre sur `note`, sinon sur la note en cours, ou la première.
+    --- Une autre note demandée passe par le changement ordinaire : ce qui
+    --- n'était pas validé sur la précédente est d'abord réglé.
+    ---@param note? table
+    function frame:Open(note)
         self:Show()
+        if note then
+            selectNote(note)
+            return
+        end
         local notes = opts.notes()
         local found
         for i = 1, #notes do

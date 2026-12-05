@@ -2415,6 +2415,8 @@ T.TEXTURE = {
     NOTE_CHECK_UP = "Interface\\Buttons\\UI-CheckBox-Up",
     NOTE_CHECK_ON = "Interface\\Buttons\\UI-CheckBox-Check",
     NOTE_CHECK_HL = "Interface\\Buttons\\UI-CheckBox-Highlight",
+    -- Le crayon de note des listes de guilde : même âge, mêmes deux clients.
+    NOTE_EDIT     = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
 }
 
 --- Les polices des notes : Noto Sans, embarquée avec sa licence (OFL, voir
