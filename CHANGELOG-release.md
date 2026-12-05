@@ -1,6 +1,9 @@
-## 3.14.0 — 2026-12-05
+## 3.15.0 — 2026-12-05
 
 ### Added
-- Notes: **Edit button**, a pencil in the note's top-right corner that opens
-  it in the notes window, even when the note is locked.
+- Notes: an eye next to the pencil shrinks the note to a small banner with its
+  name; click it again to show the whole note.
+
+### Changed
+- Notes: the edit pencil is always shown, no option needed.
 
