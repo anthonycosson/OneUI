@@ -1,6 +1,7 @@
-## 3.15.1 — 2026-12-05
+## 3.15.2 — 2026-12-09
 
 ### Fixed
-- Notes: on the first game launch, notes are laid out again once their font has
-  loaded, instead of needing a /reload.
+- Notes: on the first game launch, a note could still show missing or misplaced
+  lines. Note fonts now load with the addon, and a note lays itself out again
+  until its font is really ready.
 
