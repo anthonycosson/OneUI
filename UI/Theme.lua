@@ -2433,13 +2433,24 @@ T.NOTE_FONT = {
     BOLD_ITALIC = "Interface\\AddOns\\OneUI\\media\\fonts\\NotoSans-BoldItalic.ttf",
 }
 
+--- **Préchargées dès le chargement de l'addon.** Le client ne lit un fichier
+--- de police qu'à sa première utilisation, et au tout premier lancement du
+--- jeu cette lecture arrive après la pose des notes : leur texte manquait ou
+--- se mesurait faux. Un objet police par fichier, posé ici, fait lire les
+--- quatre fichiers pendant l'écran de chargement.
+for key, file in pairs(T.NOTE_FONT) do
+    local font = CreateFont("OneUINoteFont" .. key)
+    font:SetFont(file, 13, "")
+end
+
 --- Pose la police d'une note sur un texte ou une zone de saisie. Un fichier
---- absent (`SetFont` rend `false`) retombe sur la police de l'interface
---- plutôt que de laisser un texte vide.
+--- pas encore lisible (`SetFont` rend `false`) retombe sur la police de
+--- l'interface plutôt que de laisser un texte vide.
 ---@param region table   FontString ou EditBox
 ---@param size number
 ---@param bold? boolean
 ---@param italic? boolean
+---@return boolean embedded  faux : la police de secours a été posée
 function T.SetNoteFont(region, size, bold, italic)
     local file = T.NOTE_FONT.REGULAR
     if bold and italic then
@@ -2449,11 +2460,12 @@ function T.SetNoteFont(region, size, bold, italic)
     elseif italic then
         file = T.NOTE_FONT.ITALIC
     end
-    if region:SetFont(file, size, "") then return end
+    if region:SetFont(file, size, "") then return true end
 
     local fallback = _G[T.FONT.TEXT_BLOCK]
     local path = fallback and fallback:GetFont()
     if path then region:SetFont(path, size, "") end
+    return false
 end
 
 --- Les couleurs qu'une note sait écrire, dans l'ordre de la barre d'outils.

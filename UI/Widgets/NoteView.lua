@@ -257,6 +257,11 @@ function W.NoteView(opts)
     measure:SetWordWrap(false)
     local measured
 
+    --- Vrai quand la mise en page en cours a rencontré une police pas encore
+    --- prête : la police de secours a servi, ou un texte posé ne mesure rien.
+    --- `Refresh` recommence alors un peu plus tard.
+    local fontPending = false
+
     ---@param text string
     ---@param size number
     ---@param bold boolean
@@ -265,8 +270,10 @@ function W.NoteView(opts)
     local function widthOf(text, size, bold, italic)
         local key = size .. (bold and "b" or "") .. (italic and "i" or "")
         if key ~= measured then
-            setFont(measure, size, bold, italic)
-            measured = key
+            -- Une police de secours ne reste pas en cache : la suivante
+            -- mesure retente la vraie.
+            measured = setFont(measure, size, bold, italic) and key or nil
+            if not measured then fontPending = true end
         end
         measure:SetText(text)
         return measure:GetStringWidth() or 0
@@ -339,7 +346,7 @@ function W.NoteView(opts)
     ---@return number
     local function place(str, x, y, size, bold, italic, strike, color)
         local text = nextText()
-        setFont(text, size, bold, italic)
+        if not setFont(text, size, bold, italic) then fontPending = true end
         text:SetText(str)
         text:SetTextColor(color:GetRGB())
         text:ClearAllPoints()
@@ -361,7 +368,10 @@ function W.NoteView(opts)
             line:Show()
         end
 
-        return text:GetStringWidth() or 0
+        local width = text:GetStringWidth() or 0
+        -- Un texte visible qui ne mesure rien : sa police n'est pas lue.
+        if width <= 0 and str:find("%S") then fontPending = true end
+        return width
     end
 
     --- Le plus long début de `str` qui tienne dans `room`, coupé à une espace.
@@ -437,9 +447,14 @@ function W.NoteView(opts)
 
     local HEADING_SIZE = { S.NOTE_H1, S.NOTE_H2, S.NOTE_H3 }
 
+    --- Nouvelles tentatives après une police pas prête, et l'une d'elles en
+    --- attente (une seule à la fois).
+    local retries, retryQueued = 0, false
+
     --- Relit le texte et repose toute la note.
     function panel:Refresh()
         for key in pairs(used) do used[key] = 0 end
+        fontPending = false
 
         local width = opts.getWidth() or S.NOTE_W
         local fullRight = width - pad
@@ -563,6 +578,21 @@ function W.NoteView(opts)
 
         self:SetSize(width, y + pad)
         self:Show()
+
+        -- Une police pas encore prête : on recommence un peu plus tard, un
+        -- nombre de fois borné, jusqu'à une mise en page qui en a eu une.
+        if fontPending then
+            retries = retries + 1
+            if retries <= T.TIMING.NOTE_FONT_WATCH / T.TIMING.NOTE_FONT_SETTLE and not retryQueued then
+                retryQueued = true
+                C_Timer.After(T.TIMING.NOTE_FONT_SETTLE, function()
+                    retryQueued = false
+                    if self:IsShown() then self:Refresh() end
+                end)
+            end
+        else
+            retries = 0
+        end
     end
 
     --- Le verrou du socle range la poignée ; celui-ci rend aussi les clics au
