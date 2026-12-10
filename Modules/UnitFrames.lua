@@ -1074,6 +1074,13 @@ local SCALED_SYSTEMS = {
         frames = { "CompactPartyFrame", "PartyFrame" },
     },
     {
+        toggle = "enlargeRaid",
+        slider = "raidScale",
+        -- Le conteneur porte tous les cadres de raid, groupes compris : ses
+        -- enfants grandissent avec lui, on ne les cite pas.
+        frames = { "CompactRaidFrameContainer" },
+    },
+    {
         toggle = "enlargeArena",
         slider = "arenaScale",
         -- `CompactArenaFrame` est le style façon raid, celui qui porte des
@@ -1262,6 +1269,8 @@ local APPLIERS = {
     hideReputationColor = applyReputationColor,
     enlargeParty        = applyScales,
     partyScale          = applyScales,
+    enlargeRaid         = applyScales,
+    raidScale           = applyScales,
     enlargeArena        = applyScales,
     arenaScale          = applyScales,
 }
@@ -1296,6 +1305,9 @@ OUI:RegisterModule(MODULE, {
         -- toucher au curseur ne change donc rien à l'écran, ce qui est la seule
         -- valeur de départ honnête — le joueur monte ensuite jusqu'où il veut.
         partyScale   = 100,
+
+        enlargeRaid  = false,
+        raidScale    = 100,
 
         enlargeArena = false,
         arenaScale   = 100,
@@ -1364,6 +1376,24 @@ OUI:RegisterModule(MODULE, {
             max      = 250,
             step     = 5,
             disabled = requires("enlargeParty"),
+        },
+
+        { type = "header", text = L["Raid frames"] },
+        {
+            type    = "toggle",
+            key     = "enlargeRaid",
+            text    = L["Enlarge raid frames"],
+            tooltip = L["Enlarge raid frames tip"],
+        },
+        {
+            type     = "slider",
+            key      = "raidScale",
+            text     = L["Raid frame scale"],
+            tooltip  = L["Raid frame scale tip"],
+            min      = 100,
+            max      = 250,
+            step     = 5,
+            disabled = requires("enlargeRaid"),
         },
 
         { type = "header", text = L["Arena frames"] },

@@ -438,6 +438,13 @@ OUI:RegisterLocale("frFR", {
     ["Party frame scale"]              = "Échelle des cadres de groupe",
     ["Party frame scale tip"] =
         "Pourcentage de la taille d'origine. 100 % est la taille que les cadres ont déjà.",
+    ["Raid frames"]                    = "Cadres de raid",
+    ["Enlarge raid frames"]            = "Agrandir les cadres de raid",
+    ["Enlarge raid frames tip"] =
+        "Agrandit les cadres de raid du jeu, tous les groupes d'un coup, au-delà de ce que le jeu permet.",
+    ["Raid frame scale"]               = "Échelle des cadres de raid",
+    ["Raid frame scale tip"] =
+        "Pourcentage de la taille d'origine. 100 % est la taille que les cadres ont déjà.",
     ["Arena frames"]                   = "Cadres d'arène",
     ["Enlarge arena frames"]           = "Agrandir les cadres d'arène",
     ["Enlarge arena frames tip"] =

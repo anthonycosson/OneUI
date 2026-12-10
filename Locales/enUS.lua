@@ -516,6 +516,13 @@ OUI:RegisterLocale("enUS", {
     ["Party frame scale"]              = "Party frame scale",
     ["Party frame scale tip"] =
         "Percentage of the original size. 100% is the size the frames already have.",
+    ["Raid frames"]                    = "Raid frames",
+    ["Enlarge raid frames"]            = "Enlarge the raid frames",
+    ["Enlarge raid frames tip"] =
+        "Scales the game's raid frames, every group at once, past what the game allows.",
+    ["Raid frame scale"]               = "Raid frame scale",
+    ["Raid frame scale tip"] =
+        "Percentage of the original size. 100% is the size the frames already have.",
     ["Arena frames"]                   = "Arena frames",
     ["Enlarge arena frames"]           = "Enlarge the arena frames",
     ["Enlarge arena frames tip"] =

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- Unit frames: **Enlarge the raid frames**, with its own scale, like the party
+  frames.
+
 ## 3.15.2 — 2026-12-09
 
 ### Fixed
