@@ -1,7 +1,6 @@
-## 3.15.2 — 2026-12-09
+## 3.16.0 — 2026-12-10
 
-### Fixed
-- Notes: on the first game launch, a note could still show missing or misplaced
-  lines. Note fonts now load with the addon, and a note lays itself out again
-  until its font is really ready.
+### Added
+- Unit frames: **Enlarge the raid frames**, with its own scale, like the party
+  frames.
 
