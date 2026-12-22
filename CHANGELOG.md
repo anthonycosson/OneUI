@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.17.0 — 2026-12-22
+
 ### Added
 - Buff tracker: **elixirs are back**. Tick any Forever elixir of level 40 or
   more, grouped by role; a lower rank counts too, and a click drinks the best
