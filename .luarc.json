@@ -57,8 +57,9 @@
     "NUM_CHAT_WINDOWS", "ChatTypeInfo", "ChangeChatColor",
     "FCF_SavePositionAndDimensions", "GENERAL_CHAT_DOCK",
 
-    "strfind", "ORANGE_FONT_COLOR",
+    "strfind", "ORANGE_FONT_COLOR", "YELLOW_FONT_COLOR",
     "C_TooltipInfo", "LOCKED", "TooltipUtil", "ItemLocation", "AuraUtil",
+    "ITEM_SPELL_TRIGGER_ONUSE",
     "CharacterFrame", "InspectFrame", "PlayerSpellsFrame",
     "GetInventorySlotInfo", "GetInventoryItemLink",
     "GetItemStats", "GetItemGem", "GetItemIcon", "GetAverageItemLevel",
@@ -66,7 +67,7 @@
     "C_Container", "ContainerFrameCombinedBags", "BankFrame", "GetDetailedItemLevelInfo",
     "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags",
 
-    "GetLocale", "GetTime", "GetBuildInfo", "InCombatLockdown",
+    "GetLocale", "GetTime", "SecondsToTimeAbbrev", "GetBuildInfo", "InCombatLockdown",
     "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown", "IsModifierKeyDown",
     "IsInInstance",
     "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings",

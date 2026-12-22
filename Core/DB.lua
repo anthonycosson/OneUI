@@ -11,6 +11,7 @@
 --              ["Personnage-Forever"] = {
 --                  profile = "Default",
 --                  data    = { Chat = { history = { ... } } },
+--                  settings = { BuffTracker = { trackFood = true } },  -- voir perCharacter
 --              },
 --          },
 --      }
@@ -45,7 +46,7 @@ local U   = OUI.Util
 local DB = {}
 OUI.DB = DB
 
-local SCHEMA_VERSION   = 24
+local SCHEMA_VERSION   = 25
 local DEFAULT_PROFILE  = "Default"
 
 --- moduleName -> table de défauts (référence, pas une copie)
@@ -851,6 +852,26 @@ function DB:RunMigrations()
         from = 24
     end
 
+    -- Palier 25 — les flacons se cochent un par un : qui suivait « Flacons »
+    -- les retrouve tous cochés.
+    if from < 25 then
+        local FLASKS = {
+            "Titans", "SupremePower", "DistilledWisdom", "Chromatic", "Petrification",
+            "NaturalAccuracy", "NaturalAggression", "NaturalPrecision", "NaturalSwiftness",
+        }
+
+        for _, profile in pairs(OneUIDB.profiles) do
+            local buffs = profile.modules and profile.modules.BuffTracker
+            if buffs then
+                if buffs.trackFlask then
+                    for i = 1, #FLASKS do buffs["flask" .. FLASKS[i]] = true end
+                end
+                buffs.trackFlask = nil
+            end
+        end
+        from = 25
+    end
+
     OneUIDB.schema = math.max(from, SCHEMA_VERSION)
 
 end
@@ -952,10 +973,79 @@ function DB:Module(moduleName)
     return moduleTable(moduleName)
 end
 
+-- =========================================================================
+--  Réglages propres au personnage
+-- =========================================================================
+-- Un module peut garder certains réglages **par personnage** plutôt que dans
+-- le profil partagé (`perCharacter = function(key) ... end` dans sa
+-- déclaration) : ce qu'un personnage suit n'a pas de sens pour un autre. Ils
+-- vivent dans l'entrée du personnage (`chars[guid].settings`), sans défauts
+-- écrits : une valeur égale au défaut n'y est pas rangée.
+--
+-- À sa première connexion après l'arrivée du réglage, un personnage reçoit ce
+-- que le profil tenait pour ces clés : rien ne se perd, et chacun diverge
+-- ensuite.
+
+--- moduleName -> fonction(key) -> le réglage est-il propre au personnage ?
+local charKeysRegistry = {}
+
+--- Table de repli tant que le personnage n'est pas connu (voir `orphanData`).
+local orphanSettings = {}
+
+--- Réglages propres au personnage connecté, pour un module. Créés à la
+--- première lecture, et remplis alors depuis le profil.
+---@param moduleName string
+---@return table
+local function charSettings(moduleName)
+    local entry = charTable(true)
+    if not entry then
+        orphanSettings[moduleName] = orphanSettings[moduleName] or {}
+        return orphanSettings[moduleName]
+    end
+
+    entry.settings = entry.settings or {}
+    local settings = entry.settings[moduleName]
+    if settings then return settings end
+
+    settings = {}
+    local isChar   = charKeysRegistry[moduleName]
+    local defaults = defaultsRegistry[moduleName] or {}
+    for key, value in pairs(moduleTable(moduleName)) do
+        if isChar and isChar(key) and value ~= defaults[key] then
+            settings[key] = U.DeepCopy(value)
+        end
+    end
+    entry.settings[moduleName] = settings
+    return settings
+end
+
+--- Déclare les réglages d'un module propres au personnage. Appelé par
+--- `Core/Module.lua`.
+---@param moduleName string
+---@param predicate fun(key: string): boolean
+function DB:RegisterCharKeys(moduleName, predicate)
+    charKeysRegistry[moduleName] = predicate
+end
+
+--- Ce réglage est-il propre au personnage ?
+---@param moduleName string
+---@param key string
+---@return boolean
+local function isCharKey(moduleName, key)
+    local predicate = charKeysRegistry[moduleName]
+    return predicate ~= nil and key ~= nil and predicate(key) == true
+end
+
 ---@param moduleName string
 ---@param key string
 ---@return any
 function DB:Get(moduleName, key)
+    if isCharKey(moduleName, key) then
+        local value = charSettings(moduleName)[key]
+        if value ~= nil then return value end
+        local defaults = defaultsRegistry[moduleName]
+        return defaults and defaults[key]
+    end
     return moduleTable(moduleName)[key]
 end
 
@@ -965,6 +1055,16 @@ end
 ---@param key string
 ---@param value any
 function DB:Set(moduleName, key, value)
+    if isCharKey(moduleName, key) then
+        if self:Get(moduleName, key) == value then return end
+        local defaults = defaultsRegistry[moduleName]
+        local stored = value
+        if defaults and defaults[key] == value then stored = nil end
+        charSettings(moduleName)[key] = stored
+        OUI:SendMessage(OUI.MESSAGES.SETTING_CHANGED, moduleName, key, value)
+        return
+    end
+
     local settings = moduleTable(moduleName)
     if settings[key] == value then return end
     settings[key] = value
@@ -974,6 +1074,7 @@ end
 --- Remet un module à ses défauts.
 ---@param moduleName string
 function DB:ResetModule(moduleName)
+    if charKeysRegistry[moduleName] then wipe(charSettings(moduleName)) end
     local settings = moduleTable(moduleName)
     wipe(settings)
     local defaults = defaultsRegistry[moduleName]

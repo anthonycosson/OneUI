@@ -5518,6 +5518,35 @@ des faits sur le jeu, aucun code n'en est repris. **Pas vérifiés en jeu.**
 Method (flacons et élixirs de Forever). Sur Forever, flacons et élixirs
 se cumulent.
 
+**Élixirs** (3.17), niveau 40 ou plus seulement. Objets propres à Forever
+identifiés par leur page Forever de Wowhead : `250328` ruse, `250329` phalange,
+`250330`-`250333` clercs (mineur à supérieur), `250334`/`250335` robustesse et
+supérieure, `250336` régénération maudite, `250337` chouette, `250338` sages,
+`250339`-`250341` magesang (mineur à supérieur), `250342` arcanes inférieur,
+`250343` puissance de la nature, `250344`-`250347` esprit (mineur à
+supérieur), `250348` baleine, `250349` force, `250350` férocité, `250351`
+grizzly ; `247754` arcanes mineur vient du wiki. Les autres sont ceux de
+Classic Era, que Forever a parfois renommés (force supérieure = géants).
+La caractéristique d'un élixir ne se cumule pas avec le buff de classe qui
+la donne (guide Wowhead « Elemental Shaman Enchants & Consumables », Forever) :
+Esprit supérieur (Esprit divin) et Robustesse supérieure (Robustesse, par la
+même règle) ne sont pas proposés.
+Liste des recettes : warcraft.wiki.gg, « Forever alchemy recipes ». Sans
+identifiant trouvé, donc non suivis : puissance sacrée, Alacrité, Blaireau à
+miel, Savoir ancien, Flanc-de-fer, Seigneur-mage. **Pas vérifiés en jeu.**
+
+**Potions** (3.17), niveau 40 ou plus, plus Action libre (`5634`) et
+Restauration (`9030`). Liste et effets relevés sur la liste Forever de Wowhead
+(`/forever/items/consumables/potions`, niveau requis 30 et plus) et les
+infobulles de `nether.wowhead.com/forever/tooltip/item/<id>` :
+`250935`-`250937` explosion de sorts (dégâts des sorts, 30 s), `250941`-`250943`
+frénésie (puissance d'attaque, 30 s), `250947`-`250949` soigneur (soins, 30 s),
+`250954` purge élémentaire et `250955` tueur de bêtes (5 min), `241650` /
+`247242` soins décolorés (majeure / supérieure). Les autres sont ceux de
+Classic Era. Noms français des potions propres à Forever devinés. La
+recharge se lit par `C_Container.GetItemCooldown`, à défaut
+`GetItemCooldown`, annoncée par `BAG_UPDATE_COOLDOWN`. **Pas vérifiés en jeu.**
+
 **Enchantement d'arme** : pas une aura. `GetWeaponEnchantInfo`, annoncé par
 `UNIT_INVENTORY_CHANGED`.
 

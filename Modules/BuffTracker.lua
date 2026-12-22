@@ -24,8 +24,18 @@
 --  ## Le reste
 --
 --  Une case par catégorie : camp, enchantement d'arme (huile, pierre),
---  nourriture, flacon. Le suivi des buffs de groupe et des élixirs a été
---  retiré en 3.12 (palier 24 de `Core/DB.lua`).
+--  nourriture, flacon. Le suivi des buffs de groupe a été retiré en 3.12
+--  (palier 24 de `Core/DB.lua`).
+--
+--  ## Les élixirs
+--
+--  Une case par élixir coché, parmi les élixirs de *Forever* (3.17).
+--  Seul le dernier rang se choisit, mais n'importe quel rang le couvre.
+--
+--  Flacon et élixirs ne disparaissent pas quand leur buff tient : leur case
+--  reste, grisée avec le temps restant, et porte dans son coin le nombre que
+--  les sacs en tiennent. Elle ne bouge donc plus, et le stock se lit sans
+--  ouvrir les sacs. Le clic boit le rang le plus fort des sacs.
 --
 --  Détail et sources des identifiants : `dev/docs/API_NOTES.md`.
 --
@@ -277,30 +287,132 @@ local FOOD_ITEMS = {
 --- client, reconnaît un plat que la liste ci-dessus n'aurait pas.
 local WELL_FED = 19705
 
---- Les flacons.
+--- Les flacons, un réglage chacun (`"flask" .. key`). Un seul flacon tient à
+--- la fois : une seule case, couverte par n'importe lequel des flacons cochés.
 local FLASKS = {
-    274273, 274275, 274274, 274276, 13513, 13511, 13506, 13512, 13510,
+    { key = "Titans",            items = { 13510 } },
+    { key = "SupremePower",      items = { 13512 } },
+    { key = "DistilledWisdom",   items = { 13511 } },
+    { key = "Chromatic",         items = { 13513 } },
+    { key = "Petrification",     items = { 13506 } },
+    { key = "NaturalAccuracy",   items = { 274273 } },
+    { key = "NaturalAggression", items = { 274274 } },
+    { key = "NaturalPrecision",  items = { 274275 } },
+    { key = "NaturalSwiftness",  items = { 274276 } },
 }
+for i = 1, #FLASKS do FLASKS[i].label = "Flask " .. FLASKS[i].key end
 
---- Les flacons résolus : leurs sorts et leurs noms, et ceux qui attendent le
---- cache d'objets.
-local flasks = { ids = {}, names = {}, pending = set(FLASKS) }
+--- Les flacons résolus : sort ou nom de l'aura -> clé du flacon.
+local flasks = { ids = {}, names = {}, pending = {} }
+for i = 1, #FLASKS do flasks.pending[FLASKS[i].items[1]] = FLASKS[i].key end
 
---- Résout les flacons dont le client ne connaissait pas encore le sort. Un
---- objet absent du cache se demande, et revient par `GET_ITEM_INFO_RECEIVED`.
-local function resolveItems()
-    if not (C_Item and C_Item.GetItemSpell) then return end
+--- Les élixirs de *Forever* de niveau 40 ou plus, un réglage chacun
+--- (`"elixir" .. key`), rangés par groupe d'options : en dessous, leurs
+--- valeurs ne comptent plus en fin de jeu. Sur *Forever*, la caractéristique
+--- d'un élixir ne se cumule pas avec le buff de classe du même nom (guide
+--- Wowhead du chaman élémentaire) : Esprit et Robustesse supérieurs, doublons
+--- d'Esprit divin et de Robustesse, ne sont pas proposés. Seul ce dernier rang se choisit ;
+--- `items` va de lui aux rangs inférieurs, et n'importe lequel valide la
+--- case. Le clic boit le meilleur des sacs.
+local ELIXIRS = {
+    { group = "physical", key = "Mongoose",     items = { 13452 }, crit = true },
+    { group = "physical", key = "Cunning",      items = { 250328 } },
+    { group = "physical", key = "Strength",     items = { 9206, 250349, 3391, 2454 } },
+    { group = "physical", key = "BruteForce",   items = { 13453 } },
+    { group = "physical", key = "Grizzly",      items = { 250351 }, crit = true },
+    { group = "physical", key = "Ferocity",     items = { 250350 } },
+    { group = "physical", key = "Demonslaying", items = { 9224 } },
 
-    for item in pairs(flasks.pending) do
+    { group = "spell",    key = "Arcane",       items = { 13454, 9155, 250342, 247754 } },
+    { group = "spell",    key = "Fire",         items = { 21546, 6373 } },
+    { group = "spell",    key = "Shadow",       items = { 9264 } },
+    { group = "spell",    key = "Nature",       items = { 250343 } },
+    { group = "spell",    key = "Owl",          items = { 250337 }, crit = true },
+
+    { group = "heal",     key = "Cleric",       items = { 250333, 250332, 250331, 250330 } },
+    { group = "heal",     key = "Mageblood",    items = { 250341, 20007, 250340, 250339 } },
+    { group = "heal",     key = "Whale",        items = { 250348 }, crit = true },
+    { group = "heal",     key = "Sages",        items = { 250338 }, crit = true },
+
+    { group = "defense",  key = "Defense",      items = { 13445, 8951, 3389, 5997 } },
+    { group = "defense",  key = "TrollsBlood",  items = { 20004, 3826, 3388, 3382 } },
+    { group = "defense",  key = "Phalanx",      items = { 250329 } },
+    { group = "defense",  key = "WickedRegen",  items = { 250336 } },
+}
+for i = 1, #ELIXIRS do ELIXIRS[i].label = "Elixir " .. ELIXIRS[i].key end
+
+--- Les élixirs résolus : sort ou nom de l'aura -> clé de l'élixir.
+local elixirs = { ids = {}, names = {}, pending = {} }
+for i = 1, #ELIXIRS do
+    local items = ELIXIRS[i].items
+    for j = 1, #items do elixirs.pending[items[j]] = ELIXIRS[i].key end
+end
+
+--- Les potions de *Forever* (niveau 40 ou plus, plus Action libre et
+--- Restauration, qui servent en raid quel que soit leur niveau), un réglage
+--- chacune (`"potion" .. key`). Même règle de rangs que les élixirs. Une potion
+--- à buff se grise le temps du buff ; toutes se grisent aussi pendant la
+--- recharge commune des potions. Identifiants : `dev/docs/API_NOTES.md`.
+local POTIONS = {
+    { group = "combat",     key = "Spellblasting", items = { 250937, 250936, 250935 } },
+    { group = "combat",     key = "Frenzy",        items = { 250943, 250942, 250941 } },
+    { group = "combat",     key = "Menders",       items = { 250949, 250948, 250947 } },
+    { group = "combat",     key = "MightyRage",    items = { 13442 } },
+    { group = "combat",     key = "ElementalPurging", items = { 250954 } },
+    { group = "combat",     key = "BeastSlaying",  items = { 250955 } },
+
+    { group = "protection", key = "Stoneshield",   items = { 13455, 4623 } },
+    { group = "protection", key = "FireProt",      items = { 13457 } },
+    { group = "protection", key = "FrostProt",     items = { 13456 } },
+    { group = "protection", key = "NatureProt",    items = { 13458 } },
+    { group = "protection", key = "ShadowProt",    items = { 13459 } },
+    { group = "protection", key = "ArcaneProt",    items = { 13461 } },
+    { group = "protection", key = "HolyProt",      items = { 13460 } },
+
+    { group = "restore",    key = "Healing",       items = { 13446, 3928 } },
+    { group = "restore",    key = "DiscoloredHealing", items = { 241650, 247242 } },
+    { group = "restore",    key = "Mana",          items = { 13444, 13443, 6149 } },
+    { group = "restore",    key = "Rejuvenation",  items = { 18253 } },
+    { group = "restore",    key = "DreamlessSleep", items = { 20002, 12190 } },
+
+    { group = "utility",    key = "FreeAction",    items = { 5634 } },
+    { group = "utility",    key = "LivingAction",  items = { 20008 } },
+    { group = "utility",    key = "Invulnerability", items = { 3387 } },
+    { group = "utility",    key = "Restorative",   items = { 9030 } },
+    { group = "utility",    key = "Purification",  items = { 13462 } },
+}
+for i = 1, #POTIONS do POTIONS[i].label = "Potion " .. POTIONS[i].key end
+
+--- Les potions résolues : sort ou nom de l'aura -> clé de la potion.
+local potions = { ids = {}, names = {}, pending = {} }
+for i = 1, #POTIONS do
+    local items = POTIONS[i].items
+    for j = 1, #items do potions.pending[items[j]] = POTIONS[i].key end
+end
+
+--- Résout les objets d'une liste dont le client ne connaissait pas encore le
+--- sort : chaque sort et chaque nom reçoit la valeur de son objet.
+---@param entry table
+local function resolveInto(entry)
+    for item, value in pairs(entry.pending) do
         local name, spellID = C_Item.GetItemSpell(item)
         if name and spellID then
-            flasks.names[name] = true
-            flasks.ids[spellID] = true
-            flasks.pending[item] = nil
+            entry.names[name] = value
+            entry.ids[spellID] = value
+            entry.pending[item] = nil
         elseif C_Item.RequestLoadItemDataByID then
             C_Item.RequestLoadItemDataByID(item)
         end
     end
+end
+
+--- Résout flacons et élixirs. Un objet absent du cache se demande, et revient
+--- par `GET_ITEM_INFO_RECEIVED`.
+local function resolveItems()
+    if not (C_Item and C_Item.GetItemSpell) then return end
+    resolveInto(flasks)
+    resolveInto(elixirs)
+    resolveInto(potions)
 end
 
 -- =========================================================================
@@ -394,6 +506,55 @@ local weaponNeed
 
 --- Table de travail d'une lecture (règle 7).
 local found = {}
+
+--- Clé de case -> instant (`GetTime()`) où finit son buff, pour le décompte
+--- des flacons et élixirs. Même conservation que `covered`.
+local ends, endsFound = {}, {}
+
+--- Sort actif -> instant où il finit, de la lecture en cours.
+local activeEnds = {}
+
+--- Le buff de classe qui tombera le premier quand rien ne manque : la case
+--- le montre, grisé, avec son décompte. Même conservation que `classNext`.
+local classHeld
+
+--- Quand finit le premier rang actif de cette liste ?
+---@param spells number[]
+---@return number|nil
+local function listEnd(spells)
+    for i = 1, #spells do
+        if activeEnds[spells[i]] then return activeEnds[spells[i]] end
+    end
+    return nil
+end
+
+--- Quand finit l'enchantement temporaire accepté qui tombera le premier, des
+--- deux mains. L'ancienne `GetWeaponEnchantInfo()` donne le temps restant en
+--- millisecondes, main par main ; sans elle, pas de décompte.
+---@param wanted table  ensemble d'enchantements acceptés
+---@return number|nil
+local function weaponEnd(wanted)
+    if not GetWeaponEnchantInfo then return nil end
+    local hasMain, mainLeft, _, mainID, hasOff, offLeft, _, offID = GetWeaponEnchantInfo()
+    if U.IsSecret(mainLeft) or U.IsSecret(offLeft) or U.IsSecret(mainID) or U.IsSecret(offID) then
+        return nil
+    end
+    local left
+    if U.IsTrue(hasMain) and mainID and wanted[mainID] and mainLeft then left = mainLeft end
+    if U.IsTrue(hasOff) and offID and wanted[offID] and offLeft and (not left or offLeft < left) then
+        left = offLeft
+    end
+    return left and left > 0 and GetTime() + left / 1000 or nil
+end
+
+--- Retient la fin d'un buff ; le plus long l'emporte quand deux comptent.
+---@param key string
+---@param aura table
+local function noteEnd(key, aura)
+    local time = aura.expirationTime
+    if U.IsSecret(time) or not time or time <= 0 then return end
+    if not endsFound[key] or time > endsFound[key] then endsFound[key] = time end
+end
 
 --- Enchantements temporaires de chaque main, de la lecture en cours.
 local handMain, handOff = {}, {}
@@ -508,14 +669,6 @@ local function readWeaponNeed(mod, weapon)
     return nil
 end
 
---- Une aura est-elle celle d'un flacon ?
----@param spellID number
----@param name string
----@return boolean
-local function isFlask(spellID, name)
-    return flasks.ids[spellID] == true or flasks.names[name] == true
-end
-
 --- Le client accepte-t-il qu'on lise les buffs en ce moment ? Il les rend
 --- secrets par moments (en combat notamment), et `GetBuffDataByIndex` lève
 --- alors une erreur au lieu de répondre (relevé en jeu sur *Forever*). On
@@ -549,6 +702,8 @@ local function scanPlayer(mod)
 
     wipe(found)
     wipe(active)
+    wipe(activeEnds)
+    wipe(endsFound)
     local wellFed = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(WELL_FED)
 
     local index = 1
@@ -558,10 +713,33 @@ local function scanPlayer(mod)
         local spellID, name = aura.spellId, aura.name
         if U.IsSecret(spellID) or U.IsSecret(name) then return false end
 
-        if spellID then active[spellID] = true end
-        if FOOD_AURAS[spellID] or (wellFed and name == wellFed) then found.food = true end
-        if CAMP_AURAS[spellID] then found.camp = true end
-        if isFlask(spellID, name) then found.flask = true end
+        if spellID then
+            active[spellID] = true
+            local time = aura.expirationTime
+            if not U.IsSecret(time) and time and time > 0 then activeEnds[spellID] = time end
+        end
+        if FOOD_AURAS[spellID] or (wellFed and name == wellFed) then
+            found.food = true
+            noteEnd("food", aura)
+        end
+        if CAMP_AURAS[spellID] then
+            found.camp = true
+            noteEnd("camp", aura)
+        end
+        if flasks.ids[spellID] or flasks.names[name] then
+            found.flask = true
+            noteEnd("flask", aura)
+        end
+        local elixir = elixirs.ids[spellID] or elixirs.names[name]
+        if elixir then
+            found["elixir" .. elixir] = true
+            noteEnd("elixir" .. elixir, aura)
+        end
+        local potion = potions.ids[spellID] or potions.names[name]
+        if potion then
+            found["potion" .. potion] = true
+            noteEnd("potion" .. potion, aura)
+        end
 
         index = index + 1
         aura, refused = buffAt(index)
@@ -572,16 +750,19 @@ local function scanPlayer(mod)
 
     found.weapon = handHas(handMain, WEAPON_ENCHANTS) or handHas(handOff, WEAPON_ENCHANTS)
     found.camp   = found.camp or campEquivalent()
+    endsFound.weapon = weaponEnd(WEAPON_ENCHANTS)
 
     local class  = UnitClassBase("player")
     local weapon = CLASS_WEAPON[class]
     if weapon then
         weaponNeed = readWeaponNeed(mod, weapon)
         found.classWeapon = weaponNeed == nil
+        endsFound.classWeapon = weaponEnd(weapon.all)
     end
 
-    -- Le premier buff de classe connu qui manque, dans l'ordre de la liste.
-    classNext = nil
+    -- Le premier buff de classe connu qui manque, dans l'ordre de la liste ;
+    -- quand rien ne manque, celui qui tombera le premier, pour son décompte.
+    classNext, classHeld = nil, nil
     local lists = CLASS_BUFFS[class] or {}
     for i = 1, #lists do
         if firstKnown(lists[i]) and not anyActive(lists[i]) then
@@ -589,10 +770,21 @@ local function scanPlayer(mod)
             break
         end
     end
+    if not classNext then
+        for i = 1, #lists do
+            local finish = firstKnown(lists[i]) and listEnd(lists[i])
+            if finish and (not endsFound.classBuff or finish < endsFound.classBuff) then
+                endsFound.classBuff = finish
+                classHeld = lists[i]
+            end
+        end
+    end
     found.classBuff = classNext == nil
 
     wipe(covered)
     for key, value in pairs(found) do covered[key] = value end
+    wipe(ends)
+    for key, value in pairs(endsFound) do ends[key] = value end
     return true
 end
 
@@ -620,6 +812,29 @@ local function weaponEnchantItem()
         or (TAKES_SHARPENING[subclass] and firstOwned(SHARPENING))
         or (TAKES_WEIGHT[subclass] and firstOwned(WEIGHT))
         or nil
+end
+
+--- Combien les sacs en tiennent, tous objets de la liste confondus.
+---@param items number[]
+---@return number
+local function ownedCount(items)
+    if not (C_Item and C_Item.GetItemCount) then return 0 end
+    local total = 0
+    for i = 1, #items do total = total + (C_Item.GetItemCount(items[i]) or 0) end
+    return total
+end
+
+--- Combien les sacs tiennent d'huiles, de pierres et de lests que l'arme en
+--- main accepte : ce que le clic peut encore poser.
+---@return number
+local function weaponEnchantCount()
+    if not (C_Item and C_Item.GetItemInfoInstant) then return 0 end
+    local weapon = GetInventoryItemID("player", MAIN_HAND)
+    local subclass = weapon and select(7, C_Item.GetItemInfoInstant(weapon))
+    local total = ownedCount(OILS)
+    if TAKES_SHARPENING[subclass] then total = total + ownedCount(SHARPENING) end
+    if TAKES_WEIGHT[subclass] then total = total + ownedCount(WEIGHT) end
+    return total
 end
 
 --- Un objet des sacs, appliqué sur l'arme d'un emplacement.
@@ -686,20 +901,31 @@ local function spellTitle(spell, fallback)
     return name or fallback
 end
 
+--- Seuils du stock affiché dans le coin : vert à partir de ce nombre, jaune
+--- en dessous, rouge à zéro. Une huile ou une pierre dure une demi-heure,
+--- trois suffisent à une soirée ; il faut dix potions ou plats pour la même.
+local STOCK_WARN        = 10
+local WEAPON_STOCK_WARN = 3
+
 --- Les catégories après le buff de classe : leur clé, le réglage qui les
 --- suit, leur libellé, leur image et leur clic.
 local CATEGORIES = {
     { key = "camp",   setting = "trackCamp",   title = "Buff tracker camp",
       icon = function() return itemIcon(firstOwned(CAMP_ITEMS)) or spellIcon(818) end,
+      item = function() return firstOwned(CAMP_ITEMS) end,
+      count = function() return ownedCount(CAMP_ITEMS) end,
       action = campAction },
     { key = "weapon", setting = "trackWeapon", title = "Buff tracker weapon",
       icon = function() return itemIcon(weaponEnchantItem() or 12404) end,
+      item = weaponEnchantItem,
+      count = weaponEnchantCount,
+      warn = WEAPON_STOCK_WARN,
       action = function() return applyItemAction(weaponEnchantItem(), MAIN_HAND) end },
     { key = "food",   setting = "trackFood",   title = "Buff tracker food",
       icon = function() return itemIcon(foodItem()) or spellIcon(WELL_FED) end,
+      item = foodItem,
+      count = function() return ownedCount(FOOD_ITEMS) end,
       action = foodAction },
-    { key = "flask",  setting = "trackFlask",  title = "Buff tracker flask",
-      icon = function() return itemIcon(13510) end },
 }
 
 --- Le premier buff de classe que le personnage connaît, pour l'aperçu.
@@ -719,22 +945,22 @@ local function listTitle(list)
     return list.title and L[list.title] or spellTitle(list[1], L["Buff tracker buff"])
 end
 
---- La case des buffs de classe : le premier qui manque, un à la fois.
+--- La case des buffs de classe : le premier qui manque, un à la fois. Quand
+--- rien ne manque, elle reste, grisée, sur celui qui tombera le premier.
 ---@param mod table
 ---@param lists table
 ---@return table
 local function classBuffSlot(mod, lists)
     local function current()
-        return classNext or (mod:Get("preview") and firstKnownList(lists)) or nil
+        return classNext or classHeld or firstKnownList(lists)
     end
     local function expected() return mod:Get("trackBuff") == true and firstKnownList(lists) ~= nil end
 
     return {
         reserved = expected,
-        shown    = function()
-            if not expected() then return false end
-            return (mod:Get("preview") == true or not covered.classBuff) and current() ~= nil
-        end,
+        shown    = function() return expected() and current() ~= nil end,
+        dimmed   = function() return covered.classBuff == true and not mod:Get("preview") end,
+        expires  = function() return ends.classBuff end,
         icon     = function()
             local list = current()
             return list and spellIcon(firstKnown(list) or list[1])
@@ -742,7 +968,9 @@ local function classBuffSlot(mod, lists)
         title    = L["Buff tracker buff"],
         tip      = function()
             local list = current()
-            return list and L["Buff tracker next tip"]:format(listTitle(list)) or ""
+            if not list then return "" end
+            local key = covered.classBuff and "Buff tracker held tip" or "Buff tracker next tip"
+            return L[key]:format(listTitle(list))
         end,
         action   = function()
             local list = current()
@@ -777,20 +1005,28 @@ local function classWeaponSlot(mod, weapon)
 
     return {
         reserved = expected,
-        shown    = function()
-            if not expected() then return false end
-            return mod:Get("preview") == true or not covered.classWeapon
-        end,
+        shown    = expected,
+        dimmed   = function() return covered.classWeapon == true and not mod:Get("preview") end,
+        expires  = function() return ends.classWeapon end,
         icon     = function()
             local family = weaponFamily(weapon, need())
             if family.spells then return spellIcon(firstKnown(family.spells) or family.spells[1]) end
             return itemIcon(firstOwned(family.items) or family.items[#family.items])
         end,
+        -- Les poisons du voleur se comptent ; les armes du chaman sont des
+        -- sorts, sans chiffre.
+        count    = function()
+            local family = weaponFamily(weapon, need())
+            return family.items and ownedCount(family.items) or nil
+        end,
+        countFrom = 0,
+        countWarn = STOCK_WARN,
         title    = L["Buff tracker buff"],
         tip      = function()
             local wanted = need()
             local family = weaponFamily(weapon, wanted)
-            local hand = wanted and wanted.hand == OFF_HAND and L["Off hand"] or L["Main hand"]
+            if not wanted then return L["Buff tracker weapon held tip"]:format(L[family.label]) end
+            local hand = wanted.hand == OFF_HAND and L["Off hand"] or L["Main hand"]
             return L["Buff tracker weapon tip"]:format(L[family.label], hand)
         end,
         action   = function()
@@ -801,6 +1037,97 @@ local function classWeaponSlot(mod, weapon)
             return applyItemAction(firstOwned(family.items), wanted.hand)
         end,
     }
+end
+
+--- Le clic qui boit le premier objet de la liste présent dans les sacs : le
+--- plus fort, les listes allant du meilleur rang au plus faible.
+---@param items number[]
+---@return table|nil
+local function drinkAction(items)
+    local item = firstOwned(items)
+    return item and { type = "macro", macrotext = ("/use item:%d"):format(item) } or nil
+end
+
+--- La recharge commune des potions : l'instant où elle finit, ou `nil` quand
+--- elle ne court pas. Le temps de recharge global (1,5 s) n'en est pas une.
+---@param items number[]
+---@return number|nil
+local function cooldownEnd(items)
+    local read = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if not (read and items[1]) then return nil end
+    local start, duration = read(firstOwned(items) or items[1])
+    if U.IsSecret(start) or U.IsSecret(duration) then return nil end
+    if not (start and duration) or start <= 0 or duration <= T.TIMING.GCD_MAX then return nil end
+    local finish = start + duration
+    return finish > GetTime() and finish or nil
+end
+
+--- Une case de potion : toujours là tant qu'elle est cochée, le nombre des
+--- sacs dans le coin, grisée avec le temps restant tant que le buff tient.
+---@param mod table
+---@param key string      clé de `covered` et de `ends`
+---@param expected fun(): boolean
+---@param items fun(): number[]
+---@param title string
+---@param cooldown? boolean  grisée aussi pendant la recharge de l'objet
+---@return table
+local function potionSlot(mod, key, expected, items, title, cooldown)
+    local function recharge() return cooldown and cooldownEnd(items()) or nil end
+    return {
+        reserved  = expected,
+        shown     = expected,
+        dimmed    = function()
+            if mod:Get("preview") then return false end
+            return covered[key] == true or recharge() ~= nil
+        end,
+        expires   = function() return ends[key] or recharge() end,
+        count     = function() return ownedCount(items()) end,
+        countFrom = 0,
+        countWarn = STOCK_WARN,
+        onCooldown = function() return ends[key] == nil and recharge() ~= nil end,
+        icon      = function()
+            local list = items()
+            return itemIcon(firstOwned(list) or list[1] or FLASKS[1].items[1])
+        end,
+        item      = function()
+            local list = items()
+            return firstOwned(list) or list[1]
+        end,
+        title     = title,
+        tip       = L["Buff tracker elixir tip"],
+        action    = function() return drinkAction(items()) end,
+    }
+end
+
+--- La case d'un élixir : n'importe quel rang la couvre, le clic boit le
+--- meilleur des sacs.
+---@param mod table
+---@param elixir table
+---@return table
+local function elixirSlot(mod, elixir)
+    local setting = "elixir" .. elixir.key
+    return potionSlot(mod, setting, function() return mod:Get(setting) == true end,
+        function() return elixir.items end, L[elixir.label])
+end
+
+--- Les flacons cochés, du premier de la liste au dernier.
+---@param mod table
+---@return number[]
+local function chosenFlasks(mod)
+    local items = {}
+    for i = 1, #FLASKS do
+        if mod:Get("flask" .. FLASKS[i].key) then items[#items + 1] = FLASKS[i].items[1] end
+    end
+    return items
+end
+
+--- La case des flacons : là dès qu'un flacon est coché. N'importe quel flacon
+--- la couvre, puisqu'un seul tient à la fois ; le clic boit le flacon coché.
+---@param mod table
+---@return table
+local function flaskSlot(mod)
+    return potionSlot(mod, "flask", function() return #chosenFlasks(mod) > 0 end,
+        function() return chosenFlasks(mod) end, L["Buff tracker flask"])
 end
 
 ---@param mod table
@@ -814,22 +1141,133 @@ local function personalSlots(mod)
     elseif CLASS_BUFFS[class] then
         slots[#slots + 1] = classBuffSlot(mod, CLASS_BUFFS[class])
     end
+    if slots[1] then slots[1].id = "class" end
 
     for i = 1, #CATEGORIES do
         local category = CATEGORIES[i]
         slots[#slots + 1] = {
+            id       = category.key,
             reserved = function() return mod:Get(category.setting) == true end,
-            shown    = function()
-                if not mod:Get(category.setting) then return false end
-                return mod:Get("preview") == true or not covered[category.key]
-            end,
+            shown    = function() return mod:Get(category.setting) == true end,
+            dimmed   = function() return covered[category.key] == true and not mod:Get("preview") end,
+            expires  = function() return ends[category.key] end,
             icon     = category.icon,
+            item     = category.item,
+            count    = category.count,
+            countFrom = category.count and 0 or nil,
+            countWarn = category.count and (category.warn or STOCK_WARN) or nil,
             title    = L[category.title],
-            tip      = L[category.action and "Buff tracker click tip" or "Buff tracker missing tip"],
+            tip      = L["Buff tracker category tip"],
             action   = category.action,
         }
     end
+
+    slots[#slots + 1] = flaskSlot(mod)
+    slots[#slots].id = "flask"
+    for i = 1, #ELIXIRS do
+        slots[#slots + 1] = elixirSlot(mod, ELIXIRS[i])
+        slots[#slots].id = "elixir" .. ELIXIRS[i].key
+    end
+    for i = 1, #POTIONS do
+        local potion, setting = POTIONS[i], "potion" .. POTIONS[i].key
+        slots[#slots + 1] = potionSlot(mod, setting, function() return mod:Get(setting) == true end,
+            function() return potion.items end, L[potion.label], true)
+        slots[#slots].id = setting
+        slots[#slots].tip = L["Buff tracker potion tip"]
+    end
     return slots
+end
+
+-- =========================================================================
+--  L'ordre des cases
+-- =========================================================================
+-- Le réglage `order` tient les identifiants des cases, séparés par des
+-- virgules, dans l'ordre choisi. Vide : l'ordre de `personalSlots`. Une case
+-- qu'il ne nomme pas (un élixir ajouté depuis) se range à la fin.
+
+--- Les cases du personnage, construites une fois : la barre et la page des
+--- réglages lisent les mêmes.
+local allSlots
+
+---@param mod table
+---@return table
+local function slotsFor(mod)
+    if not allSlots then allSlots = personalSlots(mod) end
+    return allSlots
+end
+
+--- Tous les identifiants, dans l'ordre choisi.
+---@param mod table
+---@return string[]
+local function fullOrder(mod)
+    local slots = slotsFor(mod)
+    local known, order, seen = {}, {}, {}
+    for i = 1, #slots do known[slots[i].id] = true end
+
+    for id in tostring(mod:Get("order") or ""):gmatch("[^,]+") do
+        if known[id] and not seen[id] then
+            seen[id] = true
+            order[#order + 1] = id
+        end
+    end
+    for i = 1, #slots do
+        if not seen[slots[i].id] then order[#order + 1] = slots[i].id end
+    end
+    return order
+end
+
+--- L'ordre, en indices de cases, pour la barre.
+---@param mod table
+---@return number[]
+local function orderIndices(mod)
+    local slots, index = slotsFor(mod), {}
+    for i = 1, #slots do index[slots[i].id] = i end
+    local order = fullOrder(mod)
+    for i = 1, #order do order[i] = index[order[i]] end
+    return order
+end
+
+--- Les cases suivies, dans l'ordre choisi, pour la liste des réglages.
+---@return table[]
+local function orderItems()
+    local mod = OUI.Modules:Get(MODULE)
+    if not mod then return {} end
+    local byId, items = {}, {}
+    local slots = slotsFor(mod)
+    for i = 1, #slots do byId[slots[i].id] = slots[i] end
+
+    local order = fullOrder(mod)
+    for i = 1, #order do
+        local slot = byId[order[i]]
+        if slot.reserved == nil or slot.reserved() then
+            items[#items + 1] = { id = order[i], text = slot.title, icon = slot.icon() }
+        end
+    end
+    return items
+end
+
+--- Échange une case avec sa voisine **visible** dans la liste : les cases non
+--- suivies ne comptent pas, sans quoi une flèche semblerait ne rien faire.
+---@param id string
+---@param delta number
+local function moveSlot(id, delta)
+    local mod = OUI.Modules:Get(MODULE)
+    if not mod then return end
+    local items = orderItems()
+    local from
+    for i = 1, #items do
+        if items[i].id == id then from = i end
+    end
+    local neighbour = from and items[from + delta]
+    if not neighbour then return end
+
+    local order = fullOrder(mod)
+    local a, b
+    for i = 1, #order do
+        if order[i] == id then a = i elseif order[i] == neighbour.id then b = i end
+    end
+    order[a], order[b] = order[b], order[a]
+    mod:Set("order", table.concat(order, ","))
 end
 
 -- =========================================================================
@@ -840,8 +1278,12 @@ local badge
 
 ---@param mod table
 local function apply(mod)
-    -- Les cases cliquables sont protégées : tout attend la sortie de combat.
-    if InCombatLockdown() then return end
+    -- Les cases cliquables sont protégées : tout attend la sortie de combat,
+    -- sauf leur visage (nombre, grisé, décompte), qui ne l'est pas.
+    if InCombatLockdown() then
+        if badge and badge:IsShown() then badge:RefreshFaces() end
+        return
+    end
 
     if not mod:Get("show") then
         if badge then badge:Stop() end
@@ -850,8 +1292,9 @@ local function apply(mod)
 
     if not badge then
         badge = W.IconBadge({
-            slots      = personalSlots(mod),
+            slots      = slotsFor(mod),
             fixedSlots = true,
+            getOrder   = function() return orderIndices(mod) end,
             isLocked   = function() return mod:Get("locked") == true end,
             isCentered = function() return mod:Get("centered") == true end,
             getPos     = function() return mod:Get("x"), mod:Get("y") end,
@@ -862,6 +1305,8 @@ local function apply(mod)
             getScale   = function() return mod:Get("scale") end,
             setScale   = function(scale) mod:Set("scale", scale) end,
             getLayout  = function() return mod:Get("iconsPerRow"), mod:Get("growth") end,
+            getTimerScale = function() return mod:Get("timerScale") end,
+            getCountScale = function() return mod:Get("countScale") end,
         })
         if not badge then return end
     end
@@ -1027,16 +1472,234 @@ local OPTIONS = {
         values   = GROWTH_VALUES,
         disabled = requires("show"),
     },
+    {
+        type     = "slider",
+        key      = "timerScale",
+        text     = L["Buff tracker timer size"],
+        tooltip  = L["Buff tracker timer size tip"],
+        min      = T.SIZE.BADGE_TIMER_SCALE_MIN,
+        max      = T.SIZE.BADGE_TIMER_SCALE_MAX,
+        step     = T.SIZE.FRAME_SCALE_STEP,
+        decimals = 2,
+        disabled = requires("show"),
+    },
+    {
+        type     = "slider",
+        key      = "countScale",
+        text     = L["Buff tracker count size"],
+        tooltip  = L["Buff tracker count size tip"],
+        min      = T.SIZE.BADGE_TIMER_SCALE_MIN,
+        max      = T.SIZE.BADGE_TIMER_SCALE_MAX,
+        step     = T.SIZE.FRAME_SCALE_STEP,
+        decimals = 2,
+        disabled = requires("show"),
+    },
 
     { type = "header", text = L["Buff tracker categories"], indent = true },
     categoryOption("trackBuff",   "Buff tracker buff"),
     categoryOption("trackCamp",   "Buff tracker camp"),
     categoryOption("trackWeapon", "Buff tracker weapon"),
     categoryOption("trackFood",   "Buff tracker food"),
-    categoryOption("trackFlask",  "Buff tracker flask"),
 }
+
+--- Ce que fait un flacon ou un élixir, dans la langue du client : la
+--- description du sort de son premier objet (le dernier rang). `nil` tant que
+--- le client ne l'a pas en cache ; il est alors demandé, pour le survol suivant.
+---
+--- On lit d'abord la ligne « Utiliser : » de l'infobulle de l'objet, celle que
+--- le joueur voit : la description du sort, seule, pouvait être la même pour
+--- deux objets différents.
+---@param entry table
+---@return string|nil
+local function itemEffect(entry)
+    local item = entry.items[1]
+
+    if C_TooltipInfo and C_TooltipInfo.GetItemByID and ITEM_SPELL_TRIGGER_ONUSE then
+        local data = C_TooltipInfo.GetItemByID(item)
+        local prefix = ITEM_SPELL_TRIGGER_ONUSE
+        local use
+        for _, line in ipairs(data and data.lines or {}) do
+            local text = line.leftText
+            if type(text) == "string" and not U.IsSecret(text) and text:sub(1, #prefix) == prefix then
+                use = use and (use .. "\n" .. text) or text
+            end
+        end
+        if use then return use end
+    end
+
+    if not (C_Item and C_Item.GetItemSpell) then return nil end
+    local _, spellID = C_Item.GetItemSpell(item)
+    if not spellID then
+        if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(item) end
+        return nil
+    end
+
+    local text = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spellID)
+    if text and text ~= "" then return text end
+    if C_Spell and C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(spellID) end
+    return nil
+end
+
+--- L'infobulle d'un flacon ou d'un élixir : son effet, puis ce que fait la case.
+---@param entry table
+---@param noteKey string
+---@return fun(): string
+local function itemTooltip(entry, noteKey)
+    return function()
+        local effect = itemEffect(entry)
+        local note = L[noteKey]
+        return effect and (effect .. "\n\n" .. note) or note
+    end
+end
+
+--- Un autre flacon est-il déjà coché ? Un seul flacon agit à la fois : les
+--- autres se grisent. Un flacon déjà coché reste décochable.
+---@param flask table
+---@return boolean
+local function otherFlaskChosen(flask)
+    local mod = OUI.Modules:Get(MODULE)
+    if not mod or mod:Get("flask" .. flask.key) then return false end
+    for i = 1, #FLASKS do
+        if FLASKS[i] ~= flask and mod:Get("flask" .. FLASKS[i].key) then return true end
+    end
+    return false
+end
+
+--- Les flacons à suivre : « Flacons », puis chacun un cran en retrait.
+OPTIONS[#OPTIONS + 1] = { type = "label", text = L["Buff tracker flask"] }
+for i = 1, #FLASKS do
+    local flask, hidden = FLASKS[i], requires("show")
+    OPTIONS[#OPTIONS + 1] = {
+        type           = "toggle",
+        key            = "flask" .. flask.key,
+        text           = L[flask.label],
+        indent         = 1,
+        tooltip        = itemTooltip(flask, "Buff tracker flask option tip"),
+        disabled       = function() return hidden() or otherFlaskChosen(flask) end,
+        disabledReason = function() return otherFlaskChosen(flask) and L["Flask taken"] or nil end,
+    }
+end
+
+--- Un autre élixir à +2 % de critique est-il déjà coché ? Un seul de ces
+--- bonus compte sur *Forever* : les autres se grisent.
+---@param elixir table
+---@return boolean
+local function otherCritChosen(elixir)
+    local mod = OUI.Modules:Get(MODULE)
+    -- Un élixir déjà coché ne se grise pas : il doit rester décochable.
+    if not (mod and elixir.crit) or mod:Get("elixir" .. elixir.key) then return false end
+    for i = 1, #ELIXIRS do
+        local other = ELIXIRS[i]
+        if other ~= elixir and other.crit and mod:Get("elixir" .. other.key) then return true end
+    end
+    return false
+end
+
+--- Grisé sans suivi, ou quand un autre élixir de critique est déjà coché.
+---@param elixir table
+---@return fun(): boolean
+local function elixirDisabled(elixir)
+    local hidden = requires("show")
+    return function() return hidden() or otherCritChosen(elixir) end
+end
+
+--- Le motif du grisé quand un autre élixir de critique est pris ; rien
+--- quand c'est le suivi qui est éteint, comme les autres lignes.
+---@param elixir table
+---@return fun(): string|nil
+local function elixirDisabledReason(elixir)
+    return function()
+        return otherCritChosen(elixir) and L["Elixir crit taken"] or nil
+    end
+end
+
+--- Les élixirs à suivre, sous les flacons : « Élixirs », puis chaque groupe
+--- un cran en retrait, et ses élixirs un cran plus loin.
+OPTIONS[#OPTIONS + 1] = { type = "label", text = L["Buff tracker elixirs"] }
+for i = 1, #ELIXIRS do
+    local group = ELIXIRS[i].group
+    if i == 1 or ELIXIRS[i - 1].group ~= group then
+        OPTIONS[#OPTIONS + 1] = { type = "label", text = L["Elixir group " .. group], indent = 1 }
+    end
+    OPTIONS[#OPTIONS + 1] = {
+        type           = "toggle",
+        key            = "elixir" .. ELIXIRS[i].key,
+        text           = L[ELIXIRS[i].label],
+        indent         = 2,
+        tooltip        = itemTooltip(ELIXIRS[i], "Buff tracker elixir option tip"),
+        disabled       = elixirDisabled(ELIXIRS[i]),
+        disabledReason = elixirDisabledReason(ELIXIRS[i]),
+    }
+end
+
+--- Les potions, sous les élixirs, rangées de la même façon.
+OPTIONS[#OPTIONS + 1] = { type = "label", text = L["Buff tracker potions"] }
+for i = 1, #POTIONS do
+    local group = POTIONS[i].group
+    if i == 1 or POTIONS[i - 1].group ~= group then
+        OPTIONS[#OPTIONS + 1] = { type = "label", text = L["Potion group " .. group], indent = 1 }
+    end
+    OPTIONS[#OPTIONS + 1] = {
+        type     = "toggle",
+        key      = "potion" .. POTIONS[i].key,
+        text     = L[POTIONS[i].label],
+        indent   = 2,
+        tooltip  = itemTooltip(POTIONS[i], "Buff tracker potion option tip"),
+        disabled = requires("show"),
+    }
+end
+
+--- L'ordre des icônes : la liste des cases suivies, qu'on range à la flèche.
+--- Elle se repeint dans le nouvel ordre, et la barre suit.
+OPTIONS[#OPTIONS + 1] = { type = "header", text = L["Buff tracker order"], indent = true }
+OPTIONS[#OPTIONS + 1] = {
+    type     = "order",
+    items    = orderItems,
+    move     = moveSlot,
+    indent   = 1,
+    empty    = L["Buff tracker order empty"],
+    upTip    = L["Move up"],
+    downTip  = L["Move down"],
+}
+
 addWeaponOptions(OPTIONS, "SHAMAN")
 addWeaponOptions(OPTIONS, "ROGUE")
+
+local DEFAULTS = {
+    show        = false,
+    -- L'ordre des icônes, identifiants séparés par des virgules ; vide :
+    -- l'ordre de la liste des réglages.
+    order       = "",
+    preview     = false,
+    locked      = false,
+    centered    = false,
+    trackBuff   = false,
+    trackCamp   = false,
+    trackWeapon = false,
+    trackFood   = false,
+    -- Position et échelle du cadre : réglages sans contrôle dans la
+    -- page, ils se changent en le faisant glisser ou en tirant son coin.
+    x     = 0,
+    y     = 0,
+    scale = 1,
+    -- Zéro : toutes les icônes sur une ligne. Depuis le centre : le cadre
+    -- reste centré sur sa position, comme avant que le sens se choisisse.
+    iconsPerRow = 0,
+    growth      = "CENTER",
+    -- Le décompte sur les icônes, un peu plus gros que sa police : il se lit
+    -- d'un coup d'œil en combat.
+    timerScale  = 1.3,
+    -- Le chiffre du stock, dans le coin : la police telle quelle.
+    countScale  = 1,
+
+    -- L'arme attendue, par classe, main et spé : n'importe laquelle tant
+    -- que le joueur n'a rien choisi.
+    shamanMain1 = "any", shamanOff1 = "any", shamanMain2 = "any", shamanOff2 = "any",
+    rogueMain1  = "any", rogueOff1  = "any", rogueMain2  = "any", rogueOff2  = "any",
+}
+for i = 1, #ELIXIRS do DEFAULTS["elixir" .. ELIXIRS[i].key] = false end
+for i = 1, #FLASKS do DEFAULTS["flask" .. FLASKS[i].key] = false end
+for i = 1, #POTIONS do DEFAULTS["potion" .. POTIONS[i].key] = false end
 
 OUI:RegisterModule(MODULE, {
     title    = L["Buff tracker"],
@@ -1045,31 +1708,16 @@ OUI:RegisterModule(MODULE, {
     -- Ses cases cliquables sont protégées : ni allumage ni extinction en combat.
     secure   = true,
 
-    defaults = {
-        show        = false,
-        preview     = false,
-        locked      = false,
-        centered    = false,
-        trackBuff   = false,
-        trackCamp   = false,
-        trackWeapon = false,
-        trackFood   = false,
-        trackFlask  = false,
-        -- Position et échelle du cadre : réglages sans contrôle dans la
-        -- page, ils se changent en le faisant glisser ou en tirant son coin.
-        x     = 0,
-        y     = 0,
-        scale = 1,
-        -- Zéro : toutes les icônes sur une ligne. Depuis le centre : le cadre
-        -- reste centré sur sa position, comme avant que le sens se choisisse.
-        iconsPerRow = 0,
-        growth      = "CENTER",
+    defaults = DEFAULTS,
 
-        -- L'arme attendue, par classe, main et spé : n'importe laquelle tant
-        -- que le joueur n'a rien choisi.
-        shamanMain1 = "any", shamanOff1 = "any", shamanMain2 = "any", shamanOff2 = "any",
-        rogueMain1  = "any", rogueOff1  = "any", rogueMain2  = "any", rogueOff2  = "any",
-    },
+    -- Ce qu'on suit, et dans quel ordre, est propre à chaque personnage : un
+    -- mage ne boit pas ce que boit un guerrier. Le cadre (affichage, place,
+    -- taille, disposition) reste celui du profil.
+    perCharacter = function(key)
+        return key == "order" or key:find("^track") ~= nil or key:find("^elixir") ~= nil
+            or key:find("^flask") ~= nil or key:find("^potion") ~= nil
+            or key:find("^shaman") ~= nil or key:find("^rogue") ~= nil
+    end,
 
     options = OPTIONS,
 
@@ -1090,6 +1738,8 @@ OUI:RegisterModule(MODULE, {
         self:RegisterEvent("GET_ITEM_INFO_RECEIVED", queueItems)
         -- Ce que le clic utilise dépend des sacs.
         self:RegisterEvent("BAG_UPDATE_DELAYED", queueRefresh)
+        -- Une potion bue lance la recharge commune : ses cases se grisent.
+        self:RegisterEvent("BAG_UPDATE_COOLDOWN", queueRefresh)
         -- Rattrape ce que le combat a gelé.
         self:RegisterEvent("PLAYER_REGEN_ENABLED", queueRefresh)
         -- Un sort appris, ou une spé changée : les deux changent les sorts.

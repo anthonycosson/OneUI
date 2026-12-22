@@ -554,6 +554,11 @@ T.SIZE = {
     -- grandir avec l'icône — ce qu'on vise est plus gros, pas plus loin.
     BADGE_ICON = 56,
     BADGE_GAP  = 4,
+    -- Liste réordonnable des réglages (`W.OrderList`) : l'image devant chaque
+    -- libellé, et le côté de ses deux flèches. Les deux tiennent dans une
+    -- ligne d'option.
+    ORDER_ICON  = 18,
+    ORDER_ARROW = 20,
     BADGE_PER_ROW_MAX = 12,
     -- Texte posé sous une icône (les recharges de métier : « Disponible » ou
     -- le temps restant), centré dessous. Sa largeur sert aussi l'écart par
@@ -575,6 +580,10 @@ T.SIZE = {
     -- ne se règle pas avec les autres.
     BADGE_SCALE_MIN = 0.5,
     BADGE_SCALE_MAX = 2.5,
+    -- Taille du décompte posé sur une icône, en multiple de sa police
+    -- (`T.FONT.BADGE_TIMER`). Au-delà de deux, « 59 m » déborde de l'icône.
+    BADGE_TIMER_SCALE_MIN = 0.8,
+    BADGE_TIMER_SCALE_MAX = 2.0,
 
     -- Bloc de texte posé à même l'écran (`W.TextBlock`), les niveaux de
     -- métier. Sans habillage : la marge n'est là que pour qu'on puisse le
@@ -974,6 +983,14 @@ T.TIMING = {
     -- (règle 7).
     TRACKING_SETTLE = 0.2,
 
+    -- Pas du décompte posé sur une icône grisée de `W.IconBadge`. La seconde
+    -- est la plus petite unité qu'il affiche.
+    BADGE_TIMER = 1,
+    -- Couleur de ce décompte : vert à quinze minutes et plus, jaune sous
+    -- quinze, rouge sous cinq — le moment de reboire avant le prochain pull.
+    BADGE_TIMER_WARN  = 15 * 60,
+    BADGE_TIMER_ALERT = 5 * 60,
+
     -- `QUEST_LOG_UPDATE` tombe en rafale — un objectif rempli en annonce
     -- plusieurs, une ouverture du journal aussi. Le total de XP des quêtes
     -- terminées ne se refait qu'une fois la rafale passée.
@@ -1113,6 +1130,9 @@ local FONT_CANDIDATES = {
     SLOT_BADGE   = { "NumberFont_Outline_Med", "NumberFontNormalSmall", "GameFontNormalSmall" },
     -- Texte sous une icône de `W.IconBadge`. À contour, comme le bloc de texte.
     BADGE_LABEL  = { "GameFontHighlightOutline", "GameFontHighlightSmall" },
+    -- Temps restant posé au milieu d'une icône grisée de `W.IconBadge`. À
+    -- contour : il se lit par-dessus l'image.
+    BADGE_TIMER  = { "NumberFont_Outline_Large", "NumberFont_Outline_Med", "GameFontHighlightOutline" },
 
     -- Texte du bandeau posé à côté d'un emplacement. La plus petite police
     -- lisible du client : seize bandeaux tiennent dans la hauteur de la fiche.
@@ -1287,6 +1307,10 @@ T.COLOR = {
     -- sa direction artistique. Le repli est un orange franc, choisi pour se
     -- distinguer du doré de l'interface, qui structure et n'alerte pas.
     ORANGE   = ORANGE_FONT_COLOR or CreateColor(1.00, 0.58, 0.20),
+    -- Le jaune du client : le « bientôt » d'un stock ou d'un temps restant,
+    -- entre le vert et le rouge (`W.IconBadge`). Plus vif que le doré des
+    -- libellés, il se lit comme une alerte et non comme un titre.
+    YELLOW   = YELLOW_FONT_COLOR or CreateColor(1.00, 1.00, 0.00),
     SHADE    = CreateColor(0.00, 0.00, 0.00),            -- voile des bords
 
     -- Or d'**habillage** : celui des cadres ouvragés que le client dessine, pas le
@@ -1464,6 +1488,11 @@ T.ALPHA = {
     -- texture en mode additif, à cette opacité. 0 rend le vert de la
     -- réputation tel quel, 1 le double.
     XP_QUEST_GLOW = 0.6,
+
+    -- Icône grisée de `W.IconBadge` (ce qu'elle montre est déjà là) : assez
+    -- présente pour lire le décompte posé dessus, assez éteinte pour que les
+    -- icônes en couleur, celles qui manquent, ressortent.
+    BADGE_DIM     = 0.55,
 
     -- Opacité du fond de la fenêtre : à quel point le jeu transparaît derrière.
     -- Sa *clarté*, elle, ne se règle pas ici mais avec `T.COLOR.WINDOW`.
@@ -2468,6 +2497,19 @@ function T.SetNoteFont(region, size, bold, italic)
     return false
 end
 
+--- Grossit un texte de `scale` fois la taille de son objet police, sans en
+--- changer ni le fichier ni le contour. C'est l'objet police qui fait foi :
+--- appeler deux fois ne multiplie pas deux fois.
+---@param region table   FontString
+---@param fontObject string  clé de `T.FONT`
+---@param scale number
+function T.ScaleFont(region, fontObject, scale)
+    local font = _G[T.FONT[fontObject]]
+    if not (font and font.GetFont) then return end
+    local file, size, flags = font:GetFont()
+    if file and size then region:SetFont(file, size * scale, flags) end
+end
+
 --- Les couleurs qu'une note sait écrire, dans l'ordre de la barre d'outils.
 --- `{rouge}texte{/}` ou `{red}texte{/}` : chaque couleur répond à ses noms
 --- français et anglais, et `{#rrggbb}` reste ouvert à toutes les autres.
@@ -2645,6 +2687,10 @@ T.TEMPLATES = {
     COOLDOWN   = { "CooldownFrameTemplate" },
 
     BUTTON     = { "UIPanelButtonTemplate" },
+    -- Les flèches d'une liste réordonnable (`W.OrderList`) : celles de la
+    -- barre de défilement du client. Sans elles, un bouton texte.
+    ORDER_UP   = { "UIPanelScrollUpButtonTemplate" },
+    ORDER_DOWN = { "UIPanelScrollDownButtonTemplate" },
     CHECKBOX   = { "UICheckButtonTemplate", "InterfaceOptionsCheckButtonTemplate" },
     SLIDER     = { "OptionsSliderTemplate" },
     DROPDOWN   = { "WowStyle1DropdownTemplate" },

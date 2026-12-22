@@ -30,6 +30,7 @@ local _, ns = ...
 local OUI = ns.OUI
 local T    = OUI.Theme
 local W    = OUI.Widgets
+local U    = OUI.Util
 
 ---@class OUI.IconBadgeSlot
 ---@field shown fun(): boolean        y a-t-il lieu de montrer cette case ?
@@ -40,7 +41,13 @@ local W    = OUI.Widgets
 ---@field reserved? fun(): boolean  garde-t-elle sa place dans la rangée ? (`fixedSlots`)
 ---@field action? fun(): table|nil   attributs de l'action sécurisée du clic (`type`, `spell`, `unit`, `macrotext`)
 ---@field count? fun(): number|nil   chiffre posé dans le coin de l'icône, montré à partir de 2
+---@field countFrom? number           à partir de quel chiffre `count` se montre (2 par défaut)
+---@field countWarn? number           stock coloré : vert à partir de ce chiffre, jaune en dessous, rouge à 0
+---@field onCooldown? fun(): boolean  le décompte est une recharge, pas un buff : il reste blanc
 ---@field label? fun(): string|nil   texte posé sous l'icône (déjà coloré par l'appelant)
+---@field item? fun(): number|nil   objet dont l'infobulle du client s'affiche au survol, `tip` dessous
+---@field dimmed? fun(): boolean     icône grisée : ce qu'elle montre est déjà là
+---@field expires? fun(): number|nil instant (`GetTime()`) où finit ce qu'elle montre ; décompte sur l'icône
 
 ---@class OUI.IconBadgeOpts
 ---@field slots OUI.IconBadgeSlot[]
@@ -54,6 +61,9 @@ local W    = OUI.Widgets
 ---@field getScale? fun(): number|nil
 ---@field setScale? fun(scale: number)
 ---@field getLayout? fun(): number|nil, string|nil  icônes par ligne (0 = toutes) et sens (`GROWTH`)
+---@field getOrder? fun(): number[]|nil  indices des cases dans l'ordre voulu ; les absentes suivent
+---@field getTimerScale? fun(): number|nil  taille du décompte, en multiple de sa police (1 par défaut)
+---@field getCountScale? fun(): number|nil  taille du chiffre du coin, de même ; sans elle, la police telle quelle
 
 --- Sens d'agrandissement -> point du cadre qui reste fixe, coin d'où partent
 --- les icônes, et sens des colonnes et des lignes. « Depuis le centre » garde
@@ -99,6 +109,18 @@ local function arm(button, action)
         local name = ACTION_ATTRIBUTES[i]
         button:SetAttribute(name, action and action[name] or nil)
     end
+end
+
+--- Temps restant, court : « 58 m », « 1 h », « 12 s ». Le format du client,
+--- déjà traduit, quand il existe.
+---@param seconds number
+---@return string
+local function remaining(seconds)
+    if SecondsToTimeAbbrev then
+        local format, value = SecondsToTimeAbbrev(seconds)
+        if format then return format:format(value) end
+    end
+    return U.Clock(seconds)
 end
 
 --- Rangée d'icônes, masquée au départ.
@@ -205,7 +227,16 @@ function W.IconBadge(opts)
             local count = button:CreateFontString(nil, "OVERLAY", T.FONT.SLOT_BADGE)
             count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -T.SIZE.BADGE_GAP, T.SIZE.BADGE_GAP)
             button.count = count
+            -- Sa couleur d'origine, rendue quand un zéro rouge remonte.
+            button.countColor = CreateColor(count:GetTextColor())
         end
+
+        -- Le temps qui reste, au milieu de l'icône grisée.
+        if slot.expires then
+            local timer = button:CreateFontString(nil, "OVERLAY", T.FONT.BADGE_TIMER)
+            timer:SetPoint("CENTER", button, "CENTER", 0, 0)
+            button.timer = timer
+            button.timerColor = CreateColor(timer:GetTextColor())        end
 
         if slot.label then
             local label = button:CreateFontString(nil, "OVERLAY", T.FONT.BADGE_LABEL)
@@ -239,7 +270,27 @@ function W.IconBadge(opts)
         -- que le clic fera — se lit au survol, comme partout ailleurs dans
         -- l'addon. Chaque case a son titre : elle ne montre jamais qu'une
         -- seule chose.
-        if slot.title or slot.tip then
+        --
+        -- Une case qui montre un objet prête l'infobulle du client à cet
+        -- objet : ce qu'il fait, exactement comme dans les sacs. Ce que le
+        -- clic fera suit, en dessous.
+        if slot.item then
+            button:SetScript("OnEnter", function(self)
+                local item = slot.item()
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if item and GameTooltip.SetItemByID then
+                    GameTooltip:SetItemByID(item)
+                elseif slot.title then
+                    GameTooltip_SetTitle(GameTooltip, slot.title)
+                end
+                if slot.tip then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip_AddNormalLine(GameTooltip, slot.tip, true)
+                end
+                GameTooltip:Show()
+            end)
+            button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        elseif slot.title or slot.tip then
             W.Tooltip(button, slot.title, slot.tip)
         end
 
@@ -249,6 +300,30 @@ function W.IconBadge(opts)
     --- Place de chaque case dans la grille (à partir de 0). Une seule table,
     --- réemployée (règle 7).
     local places = {}
+
+    --- Les indices des cases dans l'ordre où les poser : celui que l'appelant
+    --- demande, puis celles qu'il n'a pas nommées, dans l'ordre de `slots`.
+    local sequence, seen = {}, {}
+
+    ---@return number[]
+    local function ordered()
+        wipe(sequence)
+        wipe(seen)
+        local wanted = opts.getOrder and opts.getOrder()
+        if wanted then
+            for i = 1, #wanted do
+                local index = wanted[i]
+                if slots[index] and not seen[index] then
+                    seen[index] = true
+                    sequence[#sequence + 1] = index
+                end
+            end
+        end
+        for index = 1, #slots do
+            if not seen[index] then sequence[#sequence + 1] = index end
+        end
+        return sequence
+    end
 
     --- Pose les cases visibles sur la grille et remesure le cadre.
     ---
@@ -267,7 +342,9 @@ function W.IconBadge(opts)
         local count = 0
 
         if opts.fixedSlots then
-            for index = 1, #slots do
+            local order = ordered()
+            for i = 1, #order do
+                local index = order[i]
                 if slots[index].reserved == nil or slots[index].reserved() then
                     places[index] = count
                     count = count + 1
@@ -316,6 +393,98 @@ function W.IconBadge(opts)
         end
     end
 
+    -- =====================================================================
+    --  Le visage d'une case : chiffre, grisé, décompte
+    -- =====================================================================
+    -- Rien de tout cela n'est protégé : le visage se repeint aussi en combat,
+    -- quand la rangée elle-même est gelée.
+
+    --- Le visage d'une case : chiffre, grisé. Une case dont le stock est
+    --- montré et tombé à zéro se grise aussi, son zéro en rouge : il n'y a
+    --- plus rien à boire, et le décompte reste réservé au buff qui tient.
+    ---@param slot table
+    ---@param button table
+    local function paintFace(slot, button)
+        local empty = false
+        if button.count then
+            local n = slot.count()
+            button.count:SetText(n and n >= (slot.countFrom or 2) and tostring(n) or "")
+            empty = n == 0 and (slot.countFrom or 2) <= 0
+            local color = button.countColor
+            if empty then
+                color = T.COLOR.RED
+            elseif n and slot.countWarn then
+                color = n >= slot.countWarn and T.COLOR.GREEN or T.COLOR.YELLOW
+            end
+            if color then button.count:SetTextColor(color:GetRGB()) end
+        end
+        local dim = empty or (slot.dimmed ~= nil and slot.dimmed() == true)
+        button.image:SetDesaturated(dim)
+        button.image:SetAlpha(dim and T.ALPHA.BADGE_DIM or 1)
+    end
+
+    --- Le décompte qui tourne, et seulement tant qu'une case en montre un.
+    local ticker
+
+    --- Réécrit les décomptes. Rend vrai s'il en reste un à faire tourner.
+    ---@return boolean running
+    local function tickTimers()
+        local running = false
+        local now = GetTime()
+        for index = 1, #slots do
+            local button = buttons[index]
+            if button.timer and button:IsShown() then
+                local ends = slots[index].dimmed and slots[index].dimmed() and slots[index].expires()
+                local left = ends and ends - now
+                if left and left > 0 then
+                    button.timer:SetText(remaining(left))
+                    local color = button.timerColor
+                    if not (slots[index].onCooldown and slots[index].onCooldown()) then
+                        color = (left >= T.TIMING.BADGE_TIMER_WARN and T.COLOR.GREEN)
+                            or (left >= T.TIMING.BADGE_TIMER_ALERT and T.COLOR.YELLOW)
+                            or T.COLOR.RED
+                    end
+                    if color then button.timer:SetTextColor(color:GetRGB()) end
+                    running = true
+                elseif button.timer:GetText() ~= "" then
+                    -- Un décompte vient de finir : la case se repeint sans
+                    -- attendre une annonce du client (une recharge qui finit
+                    -- n'en fait pas).
+                    button.timer:SetText("")
+                    paintFace(slots[index], button)
+                end
+            end
+        end
+        return running
+    end
+
+    --- Lance le décompte s'il y a lieu, l'arrête sinon. Un buff de flacon dure
+    --- des heures : une relecture par seconde suffit, et aucune quand rien ne
+    --- se décompte (règle 7).
+    local function runTimers()
+        local running = tickTimers()
+        if running and not ticker then
+            ticker = C_Timer.NewTicker(T.TIMING.BADGE_TIMER, function()
+                if not tickTimers() and ticker then
+                    ticker:Cancel()
+                    ticker = nil
+                end
+            end)
+        elseif not running and ticker then
+            ticker:Cancel()
+            ticker = nil
+        end
+    end
+
+    --- Repeint les cases déjà posées, sans rien poser ni cacher : ce qui se
+    --- peut en combat.
+    function panel:RefreshFaces()
+        for index = 1, #slots do
+            if buttons[index]:IsShown() then paintFace(slots[index], buttons[index]) end
+        end
+        runTimers()
+    end
+
     --- Les cases à montrer, du passage en cours. Une seule table, réemployée :
     --- elle est refaite à chaque relecture, et en créer une par passage ne
     --- servirait qu'à donner du travail au ramasse-miettes (règle 7).
@@ -326,17 +495,16 @@ function W.IconBadge(opts)
     local function collect()
         wipe(showing)
 
-        for index = 1, #slots do
+        local order = ordered()
+        for i = 1, #order do
+            local index  = order[i]
             local slot   = slots[index]
             local button = buttons[index]
             local show   = slot.shown == nil or slot.shown() == true
 
             if show and paint(button.image, slot.icon and slot.icon()) then
                 if button.secureAction then arm(button, slot.action()) end
-                if button.count then
-                    local n = slot.count()
-                    button.count:SetText(n and n > 1 and tostring(n) or "")
-                end
+                paintFace(slot, button)
                 if button.label then button.label:SetText(slot.label() or "") end
                 showing[#showing + 1] = index
             else
@@ -351,17 +519,28 @@ function W.IconBadge(opts)
     --- cadre : un panneau vide est un panneau qui se déplace tout seul sous le
     --- curseur pour rien.
     ---
-    --- C'est la seule voie de rafraîchissement, et c'est voulu : ce que ce
-    --- cadre montre ne change qu'à l'annonce du client, jamais avec le temps.
-    --- Poser une boucle pour relire une image qui ne bouge qu'au clic serait
-    --- payer pour rien (règle 7).
+    --- Les cases ne se reposent qu'à l'annonce du client, jamais avec le
+    --- temps : poser une boucle pour relire une image qui ne bouge qu'au clic
+    --- serait payer pour rien (règle 7). Seuls les décomptes tournent, et
+    --- seulement tant qu'il y en a un à l'écran.
     function panel:Refresh()
         if frozen() then return end
+
+        -- La taille réglée du décompte : la police d'origine, multipliée.
+        local scale = tonumber(opts.getTimerScale and opts.getTimerScale()) or 1
+        for index = 1, #buttons do
+            local button = buttons[index]
+            if button.timer then T.ScaleFont(button.timer, "BADGE_TIMER", scale) end
+            if button.count and opts.getCountScale then
+                T.ScaleFont(button.count, "SLOT_BADGE", tonumber(opts.getCountScale()) or 1)
+            end
+        end
 
         local visible = collect()
 
         if #visible == 0 then
             self:Hide()
+            runTimers()
             return
         end
 
@@ -369,6 +548,7 @@ function W.IconBadge(opts)
         -- Le sens peut avoir changé, et avec lui le point fixe du cadre.
         self:ApplyPosition()
         self:Show()
+        runTimers()
     end
 
     --- Range le cadre. Position et taille restent : rallumer ne redemande
@@ -376,6 +556,10 @@ function W.IconBadge(opts)
     function panel:Stop()
         if frozen() then return end
         self:Hide()
+        if ticker then
+            ticker:Cancel()
+            ticker = nil
+        end
     end
 
     -- L'échelle rangée est reposée tout de suite, et la position avec elle :

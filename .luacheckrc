@@ -49,7 +49,7 @@ read_globals = {
     "StaticPopup_Show", "HideUIPanel", "PlaySound", "SOUNDKIT",
     "CreateColor", "ITEM_QUALITY_COLORS", "NORMAL_FONT_COLOR", "HIGHLIGHT_FONT_COLOR",
     "DISABLED_FONT_COLOR", "WHITE_FONT_COLOR", "RED_FONT_COLOR", "GREEN_FONT_COLOR",
-    "ORANGE_FONT_COLOR",
+    "ORANGE_FONT_COLOR", "YELLOW_FONT_COLOR",
     "SettingsPanel", "Settings", "Menu", "NineSliceUtil",
     -- Arrondi à la grille de l'écran : c'est lui qui garantit qu'un filet d'un
     -- pixel en fasse un (voir `T.SetPixelHeight`).
@@ -59,6 +59,7 @@ read_globals = {
     "C_AddOns", "C_Timer", "C_Texture", "C_XMLUtil", "C_QuestLog", "C_GossipInfo",
     "C_CVar", "C_AuctionHouse", "C_CurrencyInfo", "C_NamePlate", "Enum",
     "C_Item", "C_TooltipInfo", "LOCKED", "TooltipUtil", "ItemLocation", "AuraUtil",
+    "ITEM_SPELL_TRIGGER_ONUSE",
 
     -- Minicarte, curseur et écran. Les deux porteurs de boutons autour de la
     -- minicarte sont cités parce qu'on teste leur présence : le client a déplacé
@@ -142,7 +143,7 @@ read_globals = {
     "FCF_SavePositionAndDimensions", "GENERAL_CHAT_DOCK",
 
     -- Divers moteur
-    "GetLocale", "GetTime", "GetBuildInfo", "InCombatLockdown",
+    "GetLocale", "GetTime", "SecondsToTimeAbbrev", "GetBuildInfo", "InCombatLockdown",
     "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown", "IsModifierKeyDown",
     "IsInInstance",
     "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings",

@@ -237,6 +237,7 @@ function OUI:RegisterModule(name, definition)
 
     registry[name] = mod
     OUI.DB:RegisterDefaults(name, mod.defaults)
+    if mod.perCharacter then OUI.DB:RegisterCharKeys(name, mod.perCharacter) end
 
     -- Enregistrement tardif (après PLAYER_LOGIN) : on démarre tout de suite.
     if started and mod:Get("enabled") then

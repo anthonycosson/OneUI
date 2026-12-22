@@ -12,7 +12,7 @@ local W    = OUI.Widgets
 ---@class OUI.ToggleOpts
 ---@field text string
 ---@field tooltip? string
----@field indent? boolean  sous-option : en retrait, d'un corps plus petit
+---@field indent? boolean|number  sous-option : en retrait, d'un corps plus petit ; un nombre, sa profondeur
 ---@field get fun(): boolean
 ---@field set fun(value: boolean)
 

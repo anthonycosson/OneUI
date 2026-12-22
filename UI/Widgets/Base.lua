@@ -658,19 +658,20 @@ end
 --- à droite et s'écrit un cran plus petit ; c'est la conjonction des deux qui se
 --- lit comme une subordination, un décalage seul se lisant comme un défaut
 --- d'alignement.
+--- Un nombre donne la profondeur : `2` pour la sous-option d'une sous-option.
 ---@param parent table
 ---@param labelText string
----@param indented? boolean
+---@param indented? boolean|number
 ---@return table row
 function W.Row(parent, labelText, indented)
     local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(T.SIZE.ROW_H)
 
-    local labelX = T.SIZE.LABEL_INDENT
-    if indented then labelX = labelX + T.SIZE.LABEL_SUB_INDENT end
+    local depth = type(indented) == "number" and indented or (indented and 1 or 0)
+    local labelX = T.SIZE.LABEL_INDENT + depth * T.SIZE.LABEL_SUB_INDENT
 
     local label = row:CreateFontString(nil, "ARTWORK",
-        indented and T.FONT.LABEL_SMALL or T.FONT.LABEL)
+        depth > 0 and T.FONT.LABEL_SMALL or T.FONT.LABEL)
     label:SetPoint("LEFT", row, "LEFT", labelX, 0)
     label:SetJustifyH("LEFT")
     label:SetWordWrap(false)

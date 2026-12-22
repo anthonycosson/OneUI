@@ -30,6 +30,14 @@
 --          à suivre, pas une note qu'on lit si on veut.
 --      { type = "warning",     text = ... }   -- le même, en orange
 --      { type = "alert",       text = ... }   -- le même, en rouge
+--      { type = "label",       text = ..., indent = 1 }
+--          un libellé seul, sans contrôle : le titre d'une liste de cases
+--          rangée sous lui (`indent` un cran plus loin).
+--      { type = "order", items = function() end, move = function(id, delta) end,
+--        empty = ..., upTip = ..., downTip = ... }
+--          une liste qu'on réordonne, une ligne par élément (voir
+--          `UI/Widgets/OrderList.lua`). `items` rend `{ id, text, icon }` dans
+--          l'ordre courant ; la liste se repeint à chaque relecture de page.
 --      { type = "spacer",      height = 10 }
 --      { type = "column", required = false }
 --          coupure : tout ce qui suit se pose dans une seconde colonne, à
@@ -39,7 +47,8 @@
 --          qu'il lui faut (voir `PB:MinWidth`).
 --
 --  Champs communs facultatifs :
---      indent   = true                               -- sous-option : la ligne
+--      indent   = true | 2                           -- sous-option (un nombre :
+--                                                    -- sa profondeur) : la ligne
 --                                                    -- ne veut rien dire sans
 --                                                    -- celle du dessus
 --      disabled = function() return true|false end   -- grise la ligne
@@ -168,6 +177,19 @@ local function buildWidget(page, mod, descriptor)
 
     elseif kind == "alert" then
         return W.Alert(page, descriptor.text)
+
+    elseif kind == "label" then
+        return W.Row(page, descriptor.text, descriptor.indent)
+
+    elseif kind == "order" then
+        return W.OrderList(page, {
+            items   = descriptor.items,
+            move    = descriptor.move,
+            indent  = descriptor.indent,
+            empty   = descriptor.empty,
+            upTip   = descriptor.upTip,
+            downTip = descriptor.downTip,
+        })
 
     elseif kind == "spacer" then
         local spacer = W.Row(page, nil)

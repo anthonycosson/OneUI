@@ -94,6 +94,7 @@ UI\Widgets\TimerBar.lua
 # et du socle de panneau ; un seul module s'en sert pour l'instant, et il est
 # rangé ici parce que c'est une pièce de la fabrique, pas une pièce de sa page.
 UI\Widgets\IconBadge.lua
+UI\Widgets\OrderList.lua
 UI\Widgets\TextBlock.lua
 UI\Widgets\QuestXPFill.lua
 UI\Widgets\ResourceBar.lua
