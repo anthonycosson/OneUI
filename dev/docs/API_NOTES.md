@@ -5630,3 +5630,58 @@ dépasse `GetTime()` donne environ 25 h 30 restantes, la bonne valeur.
   Précaution, pas encore constatée en jeu.
 - La zone de saisie ne donne pas sa sélection : la barre d'outils agit sur la
   ligne du curseur, ou pose ses marques au curseur (`EditBox:Insert`).
+
+## Le suivi des enchantements : d'où viennent les identifiants (Forever)
+
+`Modules/EnchantTracker.lua` lit l'enchantement porté dans le **lien
+d'objet** (`item:ID:enchantID:…`) et le compare à sa table. Les identifiants
+sont ceux de `SpellItemEnchantment`, pas des sorts :
+
+- **Formules d'enchanteur** : la liste des sorts d'enchantement de Forever
+  sur Wowhead (172 sorts), relevée
+  par `g_listviews` avant que le site ne réclame une vérification anti-robot.
+  Cou et objet tenu en main gauche sont propres à Forever.
+- **Tête, jambes, épaules, nécessaires, lunettes, pointes, éperons,
+  contrepoids** : rankedboost (`/world-of-warcraft/forever/enchants/`) pour la
+  liste, la table `EnchantId/Enchant_IDs` de warcraft.wiki.gg pour les
+  identifiants (ses descriptions sont celles de retail, mises à l'échelle :
+  on ne les reprend pas).
+- **Pas encore d'identifiant** : le nécessaire en cuir sauvage et les
+  bricolages d'ingénieur de la ceinture. Portés, ils s'affichent quand même —
+  sous le texte du client, en jaune si autre chose est suivi.
+
+L'**effet** affiché sous le nom n'est pas dans la table : c'est la ligne
+d'enchantement de l'infobulle du client (`ItemEnchantmentPermanent`), donc
+juste même quand Forever a retouché les chiffres. Les noms français sont
+traduits à la main, sans relevé en jeu.
+
+Un même identifiant change de sens selon la pièce : `805` est « Frappe
+supérieure » sur une arme à une main et « Impact inférieur » sur une arme à
+deux mains. D'où les groupes réservés à un type de pièce (`fits`).
+
+Les **effets** des infobulles d'options (`EFFECTS`) viennent de la page des
+formules de rankedboost (`/forever/enchants/recipes/`) et de sa page tête,
+jambes, épaules : un identifiant y garde le même effet d'une pièce à l'autre,
+d'où une table par identifiant. Nécessaires, lunettes et pointes : valeurs
+d'origine (lunette de tireur d'élite +7 d'après method.gg). Sur la fiche,
+l'effet reste celui de l'infobulle du client ; la table ne sert qu'en repli.
+
+**Nécessaires d'armure** : *Forever* leur a donné de nouveaux identifiants
+(robuste : `8490`, plus `1843`). Relevés sur Wowhead Forever, dans la ligne
+« Enchant Item » du sort d'usage de chaque nécessaire : léger `15`, moyen
+`8481`, lourd `8484`, épais `8487`, robuste `8490` ; mystiques `8482`, `8485`,
+`8489`, `8492` ; puissant moyen `8483`. Les autres puissants (`8486`, `8488`,
+`8491`) sont **déduits** de la suite, Wowhead ayant coupé les requêtes avant.
+Noyau : `2503`, l'identifiant d'origine, non vérifié. Cuir sauvage : inconnu.
+Zul'Gurub, Naxxramas et les épaules ont été retirés : rien de cela n'existe
+sur *Forever* pour l'instant.
+
+**Ajouts relevés dans la liste des améliorations d'objet de Wowhead Forever**
+(objet → sort d'usage → « Enchant Item ») : Grand croisé `7940`, Grand
+inquisiteur `7943`, Grand arcaniste `7941`, Loi de la nature (bouclier)
+`7603`, Caractéristiques vivantes (torse) `7645`, Arcanum de lien
+(« Luminarian's Binding », posé avec les arcanes tête et jambes) `8726`. Leurs
+effets ne sont pas publiés : la fiche prend celui de l'infobulle du client.
+Précisoscope de Biznicks : `2523`, l'identifiant d'origine, non vérifié.
+**Pas d'enchantement d'anneau** : Wowhead n'a qu'un sort factice
+« Enchanting Rings » (`1301806`, effet `Dummy`), rien de posable.

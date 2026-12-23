@@ -702,7 +702,7 @@ local function buildSlots(sheet)
         local slotID = button and slotIDOf(name)
 
         if button and slotID then
-            local info = W.SlotInfo(button)
+            local info = W.SlotInfo(button, MODULE)
             if info then
                 -- **Toutes les colonnes s'accrochent par le haut.** Centrée sur
                 -- sa case, une colonne fait descendre sa première ligne d'un
@@ -1198,6 +1198,7 @@ OUI:RegisterModule(MODULE, {
         showItemLevel    = false,
         showUpgradeLevel = false,
         showEnchants     = false,
+        showTrackedEnchants = false,
         showGems         = false,
 
         showBagItemLevel = false,
@@ -1246,6 +1247,16 @@ OUI:RegisterModule(MODULE, {
             key     = "showEnchants",
             text    = L["Show enchants"],
             tooltip = L["Show enchants tip"],
+        },
+        -- L'affichage du module « Suivi des enchantements », qui écrit sous
+        -- nos colonnes : il se règle là-bas, il s'allume ici, à côté de
+        -- l'option qui lui ressemble. Absent du client qui n'a pas ce module.
+        {
+            type    = "toggle",
+            key     = "showTrackedEnchants",
+            text    = L["Show missing enchants"],
+            tooltip = L["Show missing enchants tip"],
+            hidden  = function() return OUI.Modules:Get("EnchantTracker") == nil end,
         },
         {
             type    = "toggle",

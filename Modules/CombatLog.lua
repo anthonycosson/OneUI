@@ -99,7 +99,7 @@ end
 OUI:RegisterModule(MODULE, {
     title    = L["Logging"],
     category = "MythicRaid",
-    order    = 30,
+    order    = 35,
 
     defaults = {
         autoCombatLog = false,

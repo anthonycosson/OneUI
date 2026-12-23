@@ -63,6 +63,11 @@ local U    = OUI.Util
 ---@field getLayout? fun(): number|nil, string|nil  icônes par ligne (0 = toutes) et sens (`GROWTH`)
 ---@field getOrder? fun(): number[]|nil  indices des cases dans l'ordre voulu ; les absentes suivent
 ---@field getTimerScale? fun(): number|nil  taille du décompte, en multiple de sa police (1 par défaut)
+---@field isFolded? fun(): boolean     vrai : la rangée n'est qu'un bandeau à son nom, de même largeur
+---@field onFold? fun()                 clic sur l'œil, à droite du cadre ; sans lui, pas d'œil
+---@field foldTitle? string             nom écrit sur le bandeau
+---@field foldTipTitle? string
+---@field foldTip? string|fun(): string
 ---@field getCountScale? fun(): number|nil  taille du chiffre du coin, de même ; sans elle, la police telle quelle
 
 --- Sens d'agrandissement -> point du cadre qui reste fixe, coin d'où partent
@@ -150,6 +155,10 @@ function W.IconBadge(opts)
         return math.max(math.floor(tonumber(perRow) or 0), 0), GROWTH[growth] or GROWTH.CENTER
     end
 
+    -- L'état posé à l'écran, pas le réglage : en combat, le second change
+    -- avant le premier.
+    local folded = opts.isFolded ~= nil and opts.isFolded() == true
+
     -- Taille provisoire : le cadre se mesure sur les cases qu'il montre, à
     -- chaque passage.
     local panel = W.Panel({
@@ -164,7 +173,10 @@ function W.IconBadge(opts)
         isCentered = opts.isCentered,
         getAnchor  = function()
             local _, growth = layout()
-            return growth.anchor
+            if not folded then return growth.anchor end
+            -- Réduit, c'est le haut qui reste fixe : l'œil ne bouge pas.
+            local side = growth.anchor:match("LEFT") or growth.anchor:match("RIGHT") or ""
+            return "TOP" .. side
         end,
 
         -- Le cadre ne se retaille pas, il change d'**échelle** : ce que le
@@ -185,6 +197,20 @@ function W.IconBadge(opts)
     if panel.ResizeGrip then
         panel.ResizeGrip:ClearAllPoints()
         panel.ResizeGrip:SetPoint("TOPLEFT", panel, "BOTTOMRIGHT", 0, 0)
+    end
+
+    local foldTitle
+    if opts.onFold then
+        panel:AddSideButton(T.TEXTURE.NOTE_COLLAPSE, opts.onFold, opts.foldTipTitle, opts.foldTip)
+
+        foldTitle = panel:CreateFontString(nil, "ARTWORK", T.FONT.SECTION)
+        foldTitle:SetPoint("LEFT", panel, "LEFT", T.SIZE.BADGE_GAP, 0)
+        foldTitle:SetPoint("RIGHT", panel, "RIGHT", -T.SIZE.BADGE_GAP, 0)
+        foldTitle:SetJustifyH("CENTER")
+        foldTitle:SetWordWrap(false)
+        foldTitle:SetTextColor(T.COLOR.NORMAL:GetRGB())
+        foldTitle:SetText(opts.foldTitle or "")
+        foldTitle:Hide()
     end
 
     local buttons = {}
@@ -378,7 +404,14 @@ function W.IconBadge(opts)
         -- du texte pour le garder sous elle.
         local insetY = growth.sy > 0 and labelH or 0
 
-        panel:SetSize(columns * cellW + (columns - 1) * gap, rows * cellH + (rows - 1) * gap)
+        -- Réduite, la rangée garde sa largeur et perd sa hauteur.
+        local height = folded and T.SIZE.BADGE_FOLDED_H or rows * cellH + (rows - 1) * gap
+        panel:SetSize(columns * cellW + (columns - 1) * gap, height)
+        if foldTitle then foldTitle:SetShown(folded) end
+        if folded then
+            for i = 1, #buttons do buttons[i]:Hide() end
+            return
+        end
 
         -- Posées depuis le coin d'où le cadre grandit, qui est aussi celui qui
         -- reste fixe à l'écran (voir `W.Panel`).
@@ -544,11 +577,28 @@ function W.IconBadge(opts)
             return
         end
 
+        -- **On réduit après avoir changé de point fixe, on rouvre avant** : la
+        -- position se relève toujours sur la rangée à sa pleine hauteur, ou
+        -- sur un haut qui n'a pas bougé.
+        local fold = opts.isFolded ~= nil and opts.isFolded() == true
+        if fold ~= folded then
+            folded = fold
+            if fold then self:ApplyPosition() end
+        end
+
         reflow(visible)
         -- Le sens peut avoir changé, et avec lui le point fixe du cadre.
         self:ApplyPosition()
         self:Show()
         runTimers()
+    end
+
+    --- Les réglages viennent d'un autre profil : l'état réduit et la position
+    --- vont ensemble, rien n'est à convertir.
+    function panel:Adopt()
+        if frozen() then return end
+        folded = opts.isFolded ~= nil and opts.isFolded() == true
+        self:ForgetAnchor()
     end
 
     --- Range le cadre. Position et taille restent : rallumer ne redemande

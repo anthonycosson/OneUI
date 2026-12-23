@@ -67,7 +67,7 @@
     "C_Container", "ContainerFrameCombinedBags", "BankFrame", "GetDetailedItemLevelInfo",
     "ToggleBackpack", "ToggleBag", "ToggleAllBags", "OpenAllBags",
 
-    "GetLocale", "GetTime", "SecondsToTimeAbbrev", "GetBuildInfo", "InCombatLockdown",
+    "GetLocale", "GetTime", "SecondsToTimeAbbrev", "ENCHANTED_TOOLTIP_LINE", "PaperDollFrame", "GetBuildInfo", "InCombatLockdown",
     "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown", "IsModifierKeyDown",
     "IsInInstance",
     "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings",

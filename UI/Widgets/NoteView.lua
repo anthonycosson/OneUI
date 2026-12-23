@@ -38,10 +38,10 @@ local W    = OUI.Widgets
 ---@field hasBackground fun(): boolean
 ---@field getOpacity fun(): number
 ---@field revealOnHover? fun(): boolean     vrai : la note ne paraît qu'au survol
----@field onEdit? fun()                      clic sur le crayon du coin
+---@field onEdit? fun()                      clic sur le crayon, à droite de la note
 ---@field editTitle? string
 ---@field editTip? string
----@field onCollapse? fun()                  clic sur l'œil du coin
+---@field onCollapse? fun()                  clic sur l'œil, au-dessus du crayon
 ---@field isCollapsed? fun(): boolean        vrai : la note n'est qu'un bandeau à son nom
 ---@field getTitle? fun(): string            le nom écrit sur ce bandeau
 ---@field collapseTitle? string
@@ -202,44 +202,15 @@ function W.NoteView(opts)
     local border = W.PanelChrome(panel)
     local background = panel.background
 
-    -- **Les boutons du coin haut-droit** : le crayon (éditer) et, à sa gauche,
-    -- l'œil (réduire en bandeau). Les premières lignes s'arrêtent avant eux
-    -- (voir `Refresh`). Ils gardent leur souris quand la note est verrouillée,
+    -- **À droite, hors du cadre** : l'œil (réduire en bandeau) et, dessous, le
+    -- crayon (éditer). Ils gardent leur souris quand la note est verrouillée,
     -- comme les cases à cocher : c'est le cadre qui laisse passer les clics,
     -- pas ce qu'il porte.
-    local cornerW = 0
-    local lastCorner
-
-    ---@param texture string
-    ---@param onClick fun()
-    ---@param title string|nil
-    ---@param tip string|fun(): string|nil
-    local function cornerButton(texture, onClick, title, tip)
-        local size = S.TEXT_BLOCK_BUTTON
-        local button = CreateFrame("Button", nil, panel)
-        button:SetSize(size, size)
-        if lastCorner then
-            button:SetPoint("RIGHT", lastCorner, "LEFT", -S.TEXT_BLOCK_BUTTON_GAP, 0)
-        else
-            button:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -pad / 2, -pad / 2)
-        end
-        button:SetNormalTexture(texture)
-        button:SetHighlightTexture(T.TEXTURE.ICON_HIGHLIGHT, "ADD")
-        button:SetScript("OnClick", function()
-            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-            onClick()
-        end)
-        W.Tooltip(button, title, tip)
-        cornerW = cornerW + size + S.TEXT_BLOCK_BUTTON_GAP
-        lastCorner = button
-        return button
-    end
-
-    if opts.onEdit then
-        cornerButton(T.TEXTURE.NOTE_EDIT, opts.onEdit, opts.editTitle, opts.editTip)
-    end
     if opts.onCollapse then
-        cornerButton(T.TEXTURE.NOTE_COLLAPSE, opts.onCollapse, opts.collapseTitle, opts.collapseTip)
+        panel:AddSideButton(T.TEXTURE.NOTE_COLLAPSE, opts.onCollapse, opts.collapseTitle, opts.collapseTip)
+    end
+    if opts.onEdit then
+        panel:AddSideButton(T.TEXTURE.NOTE_EDIT, opts.onEdit, opts.editTitle, opts.editTip)
     end
 
     ---@return boolean
@@ -457,24 +428,16 @@ function W.NoteView(opts)
         fontPending = false
 
         local width = opts.getWidth() or S.NOTE_W
-        local fullRight = width - pad
-        right = fullRight
+        right = width - pad
         local y, index, shown = pad, 0, false
 
-        -- Les boutons du coin occupent le haut du bord droit : une ligne qui
-        -- commence à leur hauteur s'arrête avant eux.
-        local cornerBottom = pad / 2 + S.TEXT_BLOCK_BUTTON
-        local cornerRight  = width - pad / 2 - cornerW
-
-        -- **Réduite, la note n'est plus qu'un bandeau à son nom**, juste assez
-        -- large pour lui et les boutons : on la retrouve, on la rouvre d'un
-        -- clic sur l'œil, et elle ne cache plus rien.
+        -- **Réduite, la note n'est plus qu'un bandeau à son nom**, de la même
+        -- largeur : seule la hauteur change, et l'œil reste sous le curseur.
         local folded = collapsed()
         if folded then
             local title = opts.getTitle and opts.getTitle() or ""
-            local titleW = widthOf(title, S.NOTE_TEXT, true, false)
-            width = math.min(width, math.ceil(pad + titleW + S.TEXT_BLOCK_BUTTON_GAP + cornerW + pad / 2))
-            right = width - pad / 2 - cornerW
+            -- Le nom, au milieu de la hauteur que prennent les boutons.
+            y = math.max(pad, ((self.sideHeight or 0) - S.NOTE_TEXT * S.NOTE_LEADING) / 2)
             y = flow({ { text = title } }, pad, y, S.NOTE_TEXT, { bold = true, color = T.COLOR.NOTE_HEADING })
             shown = true
         end
@@ -482,7 +445,6 @@ function W.NoteView(opts)
         for line in lines(opts.getText()) do
             if folded then break end
             index = index + 1
-            right = (cornerW > 0 and y < cornerBottom) and math.min(fullRight, cornerRight) or fullRight
             local block = parseBlock(line)
             local indent = pad + (block.level or 0) * S.NOTE_INDENT
             local body = S.NOTE_TEXT
@@ -576,7 +538,8 @@ function W.NoteView(opts)
         border:SetShown(dressed)
         background:SetAlpha(opts.getOpacity() or 1)
 
-        self:SetSize(width, y + pad)
+        -- Jamais plus basse que ses boutons.
+        self:SetSize(width, math.max(y + pad, self.sideHeight or 0))
         self:Show()
 
         -- Une police pas encore prête : on recommence un peu plus tard, un

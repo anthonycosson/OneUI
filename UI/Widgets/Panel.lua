@@ -167,6 +167,12 @@ function W.Panel(opts)
     --- saute pas quand on change son sens d'agrandissement.
     local appliedAnchor
 
+    --- Oublie le point fixe de la dernière pose : la position rangée vient
+    --- d'ailleurs (un autre profil), elle se lit telle quelle.
+    function panel:ForgetAnchor()
+        appliedAnchor = nil
+    end
+
     --- Repose le panneau à la position que l'appelant a rangée.
     ---
     --- **Le décalage d'un ancrage s'exprime dans l'échelle du cadre ancré**, pas
@@ -203,6 +209,46 @@ function W.Panel(opts)
 
         self:ClearAllPoints()
         self:SetPoint(point, UIParent, "CENTER", (x or 0) * factor, (y or 0) * factor)
+    end
+
+    -- ---------------------------------------------------------------------
+    --  Boutons du bord droit
+    -- ---------------------------------------------------------------------
+    -- Hors du cadre, l'un sous l'autre : ils ne prennent rien au contenu, et
+    -- ne bougent pas quand le panneau change de hauteur par le bas.
+
+    local sideCount, sideReach = 0, 0
+
+    --- Ajoute un petit bouton à droite du panneau, sous le précédent.
+    ---@param texture string
+    ---@param onClick fun()
+    ---@param tipTitle string|nil
+    ---@param tip string|fun(): string|nil
+    ---@return table
+    function panel:AddSideButton(texture, onClick, tipTitle, tip)
+        local size, gap = T.SIZE.SIDE_BUTTON, T.SIZE.TEXT_BLOCK_BUTTON_GAP
+        -- Le trait du contour tombe au bord du fond (`PANEL_CHROME_BLEED`) : au-delà,
+        -- son cadre est transparent, le bouton peut donc s'y poser.
+        local x = T.SIZE.PANEL_CHROME_BLEED + T.SIZE.SIDE_BUTTON_GAP
+
+        local button = CreateFrame("Button", nil, self)
+        button:SetSize(size, size)
+        button:SetPoint("TOPLEFT", self, "TOPRIGHT", x, -sideCount * (size + gap))
+        button:SetNormalTexture(texture)
+        button:SetHighlightTexture(T.TEXTURE.ICON_HIGHLIGHT, "ADD")
+        button:SetScript("OnClick", function()
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            onClick()
+        end)
+        W.Tooltip(button, tipTitle, tip)
+
+        sideCount, sideReach = sideCount + 1, x + size
+        -- Hauteur de la colonne : plus bas que ça, les boutons débordent sur la
+        -- poignée du coin.
+        self.sideHeight = sideCount * (size + gap) - gap
+        -- Collé au bord droit de l'écran, le panneau leur laisse la place.
+        self:SetClampRectInsets(0, sideReach, 0, 0)
+        return button
     end
 
     panel:EnableMouse(true)
@@ -297,8 +343,14 @@ function W.Panel(opts)
     -- qu'il contient. Bridé, comme tout `OnUpdate` (règle 7), et un cadre caché
     -- n'en reçoit pas — au repos complet il ne coûte rien.
 
+    --- Le curseur est-il sur le panneau, ou sur ses boutons du bord droit ?
+    ---@return boolean
+    local function hovered()
+        return panel:IsMouseOver(0, 0, 0, sideReach)
+    end
+
     local watch = U.Throttle(T.TIMING.HOVER, function()
-        panel:SetAlpha(panel:IsMouseOver() and 1 or 0)
+        panel:SetAlpha(hovered() and 1 or 0)
     end)
 
     --- Efface le panneau tant que le curseur n'est pas dessus.
@@ -313,7 +365,7 @@ function W.Panel(opts)
         self:SetScript("OnUpdate", watch)
         -- Tout de suite, et pas au prochain passage : le réglage vient d'être
         -- coché, le panneau doit s'effacer sous les yeux de qui l'a coché.
-        self:SetAlpha(self:IsMouseOver() and 1 or 0)
+        self:SetAlpha(hovered() and 1 or 0)
     end
 
     panel:ApplyPosition()

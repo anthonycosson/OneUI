@@ -74,10 +74,12 @@ local function arrange(info)
     local tail = up and top or bottom
     local gap  = up and T.SIZE.SLOT_STRIP_GAP or -T.SIZE.SLOT_STRIP_GAP
 
+    -- La hauteur vraie de la colonne, rangée d'icônes comprise : une colonne
+    -- posée à la suite de celle-ci (`after`) s'accroche à son bord.
     local strips = info._icons > 0 and 1 or 0
-    local lines  = info._count + strips
-    info.row:SetHeight(math.max(lines, 1) * T.SIZE.SLOT_LINE_H
-                       + strips * T.SIZE.SLOT_STRIP_GAP)
+    info.row:SetHeight(math.max(info._count * T.SIZE.SLOT_LINE_H
+                                + strips * (T.SIZE.SLOT_ICON + T.SIZE.SLOT_STRIP_GAP),
+                                T.SIZE.SLOT_LINE_H))
 
     local previous
     for i = 1, info._count do
@@ -107,10 +109,27 @@ local function arrange(info)
     strip:SetShown(info._icons > 0)
 end
 
+--- Les bandeaux déjà posés, par bouton puis par propriétaire. Clés faibles :
+--- un bouton n'est jamais libéré, mais la table n'a pas à le retenir.
+local byButton = setmetatable({}, { __mode = "k" })
+
+--- Le bandeau qu'un module a posé sur un bouton, ou `nil`.
+---
+--- C'est par là qu'un second module prolonge la colonne d'un premier sur la
+--- même case (voir `after` dans `SetPlacement`).
+---@param button table
+---@param owner string
+---@return table|nil
+function W.SlotInfoOf(button, owner)
+    local owned = button and byButton[button]
+    return owned and owned[owner]
+end
+
 --- Bandeau attaché à un bouton d'emplacement du client.
 ---@param button table
+---@param owner? string  le module qui le pose, pour `W.SlotInfoOf`
 ---@return table|nil
-function W.SlotInfo(button)
+function W.SlotInfo(button, owner)
     if not button then return nil end
 
     local info = CreateFrame("Frame", nil, button)
@@ -172,14 +191,34 @@ function W.SlotInfo(button)
     --- débordent l'une vers l'autre écrivent leurs textes l'un sur l'autre :
     --- c'est ce que faisaient les deux armes. Calée contre le bord opposé au
     --- côté libre, la ligne s'arrête à la frontière des deux cases.
+    ---
+    --- `after` enchaîne cette colonne **à la suite d'une autre** posée sur la
+    --- même case (celle d'un autre module) : sous elle sur un côté, par-dessus
+    --- elle au-dessus d'une arme. Les deux se lisent alors comme une seule
+    --- colonne, et la seconde suit la première quand elle grandit.
     ---@param where string  "LEFT", "RIGHT" ou "ABOVE"
     ---@param top? boolean  accrocher par le haut plutôt que centrer
     ---@param side? string  pour "ABOVE" : "LEFT" ou "RIGHT", le côté libre
-    function info:SetPlacement(where, top, side)
+    ---@param after? table  autre bandeau de la même case, à prolonger
+    function info:SetPlacement(where, top, side, after)
         row:ClearAllPoints()
         self._upward = where == "ABOVE"
 
-        if where == "ABOVE" then
+        if after and after.row then
+            local edge
+            if where == "ABOVE" then
+                edge = (side == "LEFT" and "RIGHT") or (side == "RIGHT" and "LEFT") or nil
+            else
+                edge = where == "LEFT" and "RIGHT" or "LEFT"
+            end
+            self._edge = edge
+            local suffix = edge or ""
+            if self._upward then
+                row:SetPoint("BOTTOM" .. suffix, after.row, "TOP" .. suffix, 0, T.SIZE.SLOT_STRIP_GAP)
+            else
+                row:SetPoint("TOP" .. suffix, after.row, "BOTTOM" .. suffix, 0, -T.SIZE.SLOT_STRIP_GAP)
+            end
+        elseif where == "ABOVE" then
             if side == "LEFT" then
                 self._edge = "RIGHT"
                 row:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 0, T.SIZE.SLOT_INFO_GAP)
@@ -376,5 +415,10 @@ function W.SlotInfo(button)
 
     info:Clear()
     info:SetPlacement("RIGHT")
+
+    if owner then
+        byButton[button] = byButton[button] or {}
+        byButton[button][owner] = info
+    end
     return info
 end

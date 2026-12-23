@@ -181,11 +181,11 @@ function applyNote(mod, note)
             isLocked      = function() return note.locked == true and not OUI:IsEditMode() end,
             -- Même chose pour le survol : en mode édition, tout se voit.
             revealOnHover = function() return note.hoverOnly == true and not OUI:IsEditMode() end,
-            -- Le crayon du coin ouvre la fenêtre sur cette note, même verrouillée.
+            -- Le crayon, à droite, ouvre la fenêtre sur cette note, même verrouillée.
             onEdit        = function() openEditor(mod, note) end,
             editTitle     = L["Edit note"],
             editTip       = L["Edit note tip"],
-            -- L'œil, à sa gauche, réduit la note à un bandeau à son nom.
+            -- L'œil, au-dessus, réduit la note à un bandeau à son nom.
             isCollapsed   = function() return note.collapsed == true end,
             getTitle      = function() return note.title or "" end,
             onCollapse    = function()

@@ -1305,6 +1305,15 @@ local function apply(mod)
             getScale   = function() return mod:Get("scale") end,
             setScale   = function(scale) mod:Set("scale", scale) end,
             getLayout  = function() return mod:Get("iconsPerRow"), mod:Get("growth") end,
+            -- L'œil, à droite du cadre. En combat, les cases sont protégées :
+            -- le choix se range, et la barre suit à la sortie.
+            isFolded   = function() return mod:Get("folded") == true end,
+            onFold     = function() mod:Set("folded", not mod:Get("folded")) end,
+            foldTitle  = L["Buff tracker"],
+            foldTipTitle = L["Collapse note"],
+            foldTip    = function()
+                return L[mod:Get("folded") and "Expand buffs tip" or "Collapse buffs tip"]
+            end,
             getTimerScale = function() return mod:Get("timerScale") end,
             getCountScale = function() return mod:Get("countScale") end,
         })
@@ -1677,6 +1686,8 @@ local DEFAULTS = {
     trackCamp   = false,
     trackWeapon = false,
     trackFood   = false,
+    -- Réduit à son nom par l'œil, sans contrôle dans la page non plus.
+    folded      = false,
     -- Position et échelle du cadre : réglages sans contrôle dans la
     -- page, ils se changent en le faisant glisser ou en tirant son coin.
     x     = 0,
@@ -1754,7 +1765,9 @@ OUI:RegisterModule(MODULE, {
     end,
 
     -- Un choix d'arme change ce qui est couvert : on relit avant de poser.
-    OnSettingChanged = function(self)
+    -- Sans clé, c'est le profil entier qui a changé.
+    OnSettingChanged = function(self, key)
+        if key == nil and badge then badge:Adopt() end
         scanPlayer(self)
         apply(self)
     end,

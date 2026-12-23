@@ -445,6 +445,14 @@ T.SIZE = {
     SLOT_ICON       = 14,
     SLOT_ICON_GAP   = 2,
 
+    -- La petite case posée sur la fiche de personnage (suivi des
+    -- enchantements) : plus petite que celles des réglages, elle ne doit pas
+    -- disputer la place aux emplacements. Posée dans le coin bas gauche de la
+    -- fenêtre, à ce retrait de ses bords.
+    SHEET_CHECK       = 18,
+    SHEET_CHECK_INSET = 8,
+    SHEET_CHECK_DROP  = 14,   -- sous le bas des armes, vers le bord de la fiche
+
     -- Air entre la dernière ligne de texte et la rangée d'icônes. Petit : il ne
     -- sépare pas deux blocs, il rend à l'icône la marge que le texte porte déjà
     -- en lui et qu'elle n'a pas.
@@ -464,6 +472,9 @@ T.SIZE = {
     -- forme une bande sombre de chaque côté. Se règle à l'œil : c'est la seule
     -- valeur à bouger si le trait ne tombe pas exactement sur le bord du fond.
     PANEL_BORDER_OUTSET = 6,
+    -- Entre ce trait et les boutons posés à droite d'un panneau (œil, crayon).
+    SIDE_BUTTON_GAP = 5,
+    SIDE_BUTTON     = 21,
 
 
 
@@ -554,6 +565,8 @@ T.SIZE = {
     -- grandir avec l'icône — ce qu'on vise est plus gros, pas plus loin.
     BADGE_ICON = 56,
     BADGE_GAP  = 4,
+    -- Hauteur de la rangée réduite à son nom par l'œil.
+    BADGE_FOLDED_H = 22,
     -- Liste réordonnable des réglages (`W.OrderList`) : l'image devant chaque
     -- libellé, et le côté de ses deux flèches. Les deux tiennent dans une
     -- ligne d'option.

@@ -79,6 +79,7 @@ UI\Widgets\BarText.lua
 UI\Widgets\BarMarkers.lua
 UI\Widgets\ShadeBorder.lua
 UI\Widgets\SlotInfo.lua
+UI\Widgets\SheetCheck.lua
 UI\Widgets\ItemLevelTag.lua
 UI\Widgets\Mover.lua
 UI\Widgets\ChatTools.lua
@@ -156,6 +157,7 @@ Modules\Chat.lua
 Modules\Professions.lua
 Modules\Sparkles.lua [AllowLoadGameType camelot] [ExcludeLoadGameType standard]
 Modules\BuffTracker.lua [AllowLoadGameType camelot] [ExcludeLoadGameType standard]
+Modules\EnchantTracker.lua [AllowLoadGameType camelot] [ExcludeLoadGameType standard]
 # Voleur charge partout : Crochetage et les coffrets verrouillés existent sur
 # les deux clients.
 Modules\Rogue.lua

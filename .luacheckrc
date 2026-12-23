@@ -143,7 +143,7 @@ read_globals = {
     "FCF_SavePositionAndDimensions", "GENERAL_CHAT_DOCK",
 
     -- Divers moteur
-    "GetLocale", "GetTime", "SecondsToTimeAbbrev", "GetBuildInfo", "InCombatLockdown",
+    "GetLocale", "GetTime", "SecondsToTimeAbbrev", "ENCHANTED_TOOLTIP_LINE", "PaperDollFrame", "GetBuildInfo", "InCombatLockdown",
     "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown", "IsModifierKeyDown",
     "IsInInstance",
     "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings",
