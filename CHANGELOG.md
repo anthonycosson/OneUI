@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.18.0 — 2026-12-23
+
 ### Added
 - **Enchant tracker** (Forever): pick, slot by slot, the enchants you want on
   your gear, and the character sheet puts a small enchant icon beside each
