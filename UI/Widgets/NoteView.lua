@@ -233,6 +233,21 @@ function W.NoteView(opts)
     --- `Refresh` recommence alors un peu plus tard.
     local fontPending = false
 
+    --- Vrai le temps d'un passage qui redessine tout. **Un texte posé avant que
+    --- sa police soit lue reste vide**, et lui redonner la même police et le
+    --- même texte n'y change rien : le client n'y voit aucun changement. Le
+    --- passage vide donc chaque texte et change sa police avant de les reposer.
+    local forced = false
+
+    ---@param region table
+    ---@param size number
+    local function forget(region, size)
+        if not forced then return end
+        -- La police d'abord : un texte neuf n'en a pas, et ne s'écrit pas sans.
+        T.DropNoteFont(region, size)
+        if region:GetFont() then region:SetText("") end
+    end
+
     ---@param text string
     ---@param size number
     ---@param bold boolean
@@ -243,6 +258,7 @@ function W.NoteView(opts)
         if key ~= measured then
             -- Une police de secours ne reste pas en cache : la suivante
             -- mesure retente la vraie.
+            forget(measure, size)
             measured = setFont(measure, size, bold, italic) and key or nil
             if not measured then fontPending = true end
         end
@@ -317,6 +333,7 @@ function W.NoteView(opts)
     ---@return number
     local function place(str, x, y, size, bold, italic, strike, color)
         local text = nextText()
+        forget(text, size)
         if not setFont(text, size, bold, italic) then fontPending = true end
         text:SetText(str)
         text:SetTextColor(color:GetRGB())
@@ -550,7 +567,7 @@ function W.NoteView(opts)
                 retryQueued = true
                 C_Timer.After(T.TIMING.NOTE_FONT_SETTLE, function()
                     retryQueued = false
-                    if self:IsShown() then self:Refresh() end
+                    self:Redraw()
                 end)
             end
         else
@@ -566,33 +583,26 @@ function W.NoteView(opts)
         self:EnableMouse(not (opts.isLocked and opts.isLocked() == true))
     end
 
-    --- **Une police embarquée n'est mesurée juste qu'une fois chargée**, et au
-    --- tout premier lancement du jeu elle arrive tard — après l'écran de
-    --- chargement, parfois plusieurs secondes après la première pose. La note
-    --- mesure donc un texte témoin à intervalle régulier, un temps, et se
-    --- remet en page dès que la mesure bouge : la police vient d'arriver.
+    --- Relit la note en redessinant tous ses textes de force.
+    function panel:Redraw()
+        if not self:IsShown() then return end
+        forced, measured = true, nil
+        self:Refresh()
+        forced = false
+    end
+
+    --- **Une police embarquée arrive tard au premier lancement du jeu**,
+    --- parfois plusieurs secondes après l'écran de chargement, et le client ne
+    --- l'annonce pas. La note se redessine donc de force à quelques instants
+    --- fixes ; l'appelant relance le compte à la fin du chargement.
+    function panel:WatchFont()
+        local delays = T.TIMING.NOTE_REDRAW
+        for i = 1, #delays do
+            C_Timer.After(delays[i], function() self:Redraw() end)
+        end
+    end
+
     local settled = false
-    local SAMPLE = "Notes 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz"
-
-    ---@return number
-    local function sampleWidth()
-        measured = nil   -- la police est reposée : une police arrivée entre-temps est prise
-        local plain = widthOf(SAMPLE, S.NOTE_TEXT, false, false)
-        local bold  = widthOf(SAMPLE, S.NOTE_TEXT, true, false)
-        return plain + bold
-    end
-
-    local function watchFont()
-        local last = sampleWidth()
-        local ticks = math.floor(T.TIMING.NOTE_FONT_WATCH / T.TIMING.NOTE_FONT_SETTLE)
-        C_Timer.NewTicker(T.TIMING.NOTE_FONT_SETTLE, function()
-            local now = sampleWidth()
-            if now ~= last then
-                last = now
-                if panel:IsShown() then panel:Refresh() end
-            end
-        end, ticks)
-    end
 
     --- Pose la note : échelle, verrou, position, contenu.
     function panel:Apply()
@@ -606,12 +616,7 @@ function W.NoteView(opts)
 
         if not settled then
             settled = true
-            watchFont()
-            -- Et une fois quoi qu'il arrive, comme avant : une police déjà
-            -- chargée au premier passage ne bougera pas la mesure.
-            C_Timer.After(T.TIMING.NOTE_FONT_SETTLE, function()
-                if self:IsShown() then self:Refresh() end
-            end)
+            self:WatchFont()
         end
     end
 

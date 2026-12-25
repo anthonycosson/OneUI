@@ -318,7 +318,11 @@ OUI:RegisterModule(MODULE, {
 
         -- La fin d'un écran de chargement : au premier lancement du jeu, la
         -- police des notes n'est souvent prête qu'à ce moment.
-        self:RegisterEvent("PLAYER_ENTERING_WORLD", queueRefresh)
+        self:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, login, reload)
+            queueRefresh()
+            if not (login or reload) then return end
+            for _, view in pairs(views) do view:WatchFont() end
+        end)
 
         -- La remise à zéro peut tomber en jeu : on la guette, lentement.
         if not resetTicker then

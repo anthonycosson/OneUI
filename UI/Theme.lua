@@ -1097,6 +1097,9 @@ T.TIMING = {
     NOTE_SAVE_DELAY  = 0.3,
     NOTE_FONT_SETTLE = 0.5,
     NOTE_FONT_WATCH  = 15,
+    -- Quand redessiner les notes de force après la connexion, en secondes : la
+    -- police peut finir de se lire à tout moment, sans que rien ne l'annonce.
+    NOTE_REDRAW      = { 0.5, 2, 5, 10, 20 },
     -- Relecture des cases hebdomadaires : une minute suffit à les décocher peu
     -- après la remise à zéro. Le repli, sans l'API du client, est le mercredi
     -- (`wday` 4, dimanche valant 1) à 7 h, heure locale.
@@ -2478,11 +2481,14 @@ T.NOTE_FONT = {
 --- **Préchargées dès le chargement de l'addon.** Le client ne lit un fichier
 --- de police qu'à sa première utilisation, et au tout premier lancement du
 --- jeu cette lecture arrive après la pose des notes : leur texte manquait ou
---- se mesurait faux. Un objet police par fichier, posé ici, fait lire les
---- quatre fichiers pendant l'écran de chargement.
+--- se mesurait faux. Un objet police par fichier **et par taille**, posé ici,
+--- fait tout lire pendant l'écran de chargement : une seule taille laissait
+--- les titres vides.
+local NOTE_SIZES = { T.SIZE.NOTE_TEXT, T.SIZE.NOTE_H3, T.SIZE.NOTE_H2, T.SIZE.NOTE_H1 }
 for key, file in pairs(T.NOTE_FONT) do
-    local font = CreateFont("OneUINoteFont" .. key)
-    font:SetFont(file, 13, "")
+    for i = 1, #NOTE_SIZES do
+        CreateFont("OneUINoteFont" .. key .. NOTE_SIZES[i]):SetFont(file, NOTE_SIZES[i], "")
+    end
 end
 
 --- Pose la police d'une note sur un texte ou une zone de saisie. Un fichier
@@ -2504,10 +2510,18 @@ function T.SetNoteFont(region, size, bold, italic)
     end
     if region:SetFont(file, size, "") then return true end
 
+    T.DropNoteFont(region, size)
+    return false
+end
+
+--- Pose la police de secours, celle de l'interface. Sert aussi à faire oublier
+--- la police embarquée : reposer la même ne redessine rien.
+---@param region table
+---@param size number
+function T.DropNoteFont(region, size)
     local fallback = _G[T.FONT.TEXT_BLOCK]
     local path = fallback and fallback:GetFont()
     if path then region:SetFont(path, size, "") end
-    return false
 end
 
 --- Grossit un texte de `scale` fois la taille de son objet police, sans en
